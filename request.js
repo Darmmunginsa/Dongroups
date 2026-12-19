@@ -25,7 +25,7 @@ for(const id of ['name','phone','detail','preferDate'])document.getElementById(i
 for(const input of serviceForm.querySelectorAll('input[name="service"]'))input.addEventListener('change',()=>{document.getElementById('serviceError').hidden=true;input.removeAttribute('aria-invalid');});
 serviceForm.addEventListener('invalid',event=>{const section=event.target.closest('.request-extra');if(section)section.open=true;},true);
 serviceForm.addEventListener('submit',async event=>{
- event.preventDefault();if(submitButton.disabled)return;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;
+ event.preventDefault();if(submitButton.disabled||serviceForm.hidden)return;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;
  const services=[...serviceForm.querySelectorAll('input[name="service"]:checked')].map(input=>input.value);
  if(!services.length){document.getElementById('serviceError').hidden=false;const first=document.getElementById('s1');first.setAttribute('aria-describedby','serviceError');first.setAttribute('aria-invalid','true');first.focus();return;}
  for(const id of ['name','detail']){const field=document.getElementById(id);field.setCustomValidity(field.value.trim()?'':'กรุณากรอกข้อมูลนี้');}
@@ -38,15 +38,13 @@ serviceForm.addEventListener('submit',async event=>{
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const outcome=await sendServiceRequest(payload,window.SERVICE_CONFIG,controller.signal);
-  if(!outcome.confirmed){formError.textContent='ส่งคำขอออกจากหน้าเว็บแล้ว แต่ยังยืนยันการรับข้อมูลปลายทางไม่ได้ กรุณาส่งรายละเอียดทาง LINE หรือโทรให้ทีมงานตรวจสอบก่อนส่งซ้ำ';formError.hidden=false;formError.tabIndex=-1;showServiceHandoff(payload);formError.focus();return;}
-  const summary=document.getElementById('sentSummary');summary.replaceChildren();for(const text of [`ผู้ติดต่อ: ${payload.name}`,`เบอร์โทร: ${payload.phone}`,`บริการ: ${payload.services}`]){const line=document.createElement('p');line.textContent=text;summary.appendChild(line);}
-  // Measurement must never prevent a successful service request from completing.
-  try{trackSiteEvent('service_request_confirmed',outcome.requestId);}catch{}
-  serviceForm.hidden=true;hideServiceReadyToast();const success=document.getElementById('successMsg');success.hidden=false;success.tabIndex=-1;success.focus();
+  showServiceSent(payload,outcome);
+  if(outcome.confirmed){try{trackSiteEvent('service_request_confirmed',outcome.requestId);}catch{}}
+
  }catch(error){formError.textContent=error.name==='AbortError'?'ยังยืนยันผลการส่งไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ':'ยังยืนยันการรับคำขอไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ';formError.hidden=false;formError.tabIndex=-1;showServiceHandoff(payload);formError.focus();}
  finally{clearTimeout(timeout);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
-document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;clearServiceLocation();document.getElementById('s1').focus();});
+document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;document.querySelector('.request-route').hidden=false;document.querySelector('.request-card-heading').hidden=false;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('sentRequestDetails').value='';document.getElementById('sentFollowup').open=false;clearServiceLocation();document.getElementById('s1').focus();});
 let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
 const locationMessage=document.getElementById('locationDisplay');
 const gpsButton=document.getElementById('btnGPS');
@@ -136,7 +134,7 @@ function hideServiceReadyToast(){clearTimeout(readyToastTimer);const toast=docum
 function updateServiceReadiness({announce=true}={}){
  const value=id=>document.getElementById(id).value.trim();
  const ready=!!serviceForm.querySelector('input[name="service"]:checked')&&!!value('name')&&!!value('detail')&&validServicePhone(value('phone'))&&(!!value('address')||!!selectedServicePoint())&&(!value('preferDate')||value('preferDate')>=localServiceDate())&&[...serviceForm.elements].every(field=>field.disabled||!field.willValidate||field.validity.valid);
- document.getElementById('serviceReadyIndicator').hidden=!ready;
+ document.getElementById('serviceReadyIndicator').hidden=!ready||serviceForm.hidden;
  if(!ready||serviceForm.hidden)hideServiceReadyToast();
  else if(!serviceReady&&announce&&!submitButton.disabled){
   const toast=document.getElementById('serviceReadyToast');toast.textContent='✓ ข้อมูลพร้อมส่ง';toast.hidden=false;
@@ -149,3 +147,22 @@ serviceForm.addEventListener('input',scheduleServiceReadiness);
 serviceForm.addEventListener('change',scheduleServiceReadiness);
 serviceForm.addEventListener('reset',()=>{clearTimeout(readyInputTimer);hideServiceReadyToast();document.getElementById('serviceReadyIndicator').hidden=true;setTimeout(()=>{serviceReady=false;updateServiceReadiness({announce:false});},0);});
 updateServiceReadiness({announce:false});
+
+function showServiceSent(payload,outcome){
+ const confirmed=outcome.confirmed,view=document.getElementById('successMsg');
+ formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('serviceReadyIndicator').hidden=true;hideServiceReadyToast();
+ serviceForm.hidden=true;document.querySelector('.request-route').hidden=true;document.querySelector('.request-card-heading').hidden=true;
+ view.classList.toggle('awaiting-receipt',!confirmed);
+ document.getElementById('sentState').textContent=confirmed?'ส่งแล้ว · รอทีมงานติดต่อกลับ':'ส่งข้อมูลออกแล้ว · รอยืนยันการรับ';
+ document.getElementById('sentTitle').textContent=confirmed?'ส่งคำขอเรียบร้อยแล้ว':'ส่งข้อมูลแล้ว · รอยืนยันการรับ';
+ document.getElementById('sentDescription').textContent=confirmed?'ขอบคุณครับ ระบบรับคำขอแล้ว ทีมงานจะติดต่อกลับเพื่อประเมินงานและยืนยันนัดหมาย':'หน้าเว็บส่งข้อมูลออกแล้ว แต่ยังตรวจสอบการรับจากปลายทางไม่ได้ ติดต่อทีมงานทาง LINE หรือโทรเพื่อยืนยันก่อนส่งซ้ำ';
+ const summary=document.getElementById('sentSummary');summary.replaceChildren();
+ for(const text of ['ผู้ติดต่อ: '+payload.name,'เบอร์โทร: '+payload.phone,'บริการ: '+payload.services]){const line=document.createElement('p');line.textContent=text;summary.appendChild(line);}
+ document.getElementById('sentRequestDetails').value=serviceContactText(payload);document.getElementById('sentFollowup').open=false;document.getElementById('sentCopyStatus').textContent='';
+ view.hidden=false;view.tabIndex=-1;view.focus();view.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+}
+document.getElementById('copySentDetails').addEventListener('click',async()=>{
+ const field=document.getElementById('sentRequestDetails'),status=document.getElementById('sentCopyStatus');
+ try{await navigator.clipboard.writeText(field.value);status.textContent='คัดลอกแล้ว นำไปวางใน LINE เพื่อสอบถามหรือติดตามได้เลย';}
+ catch{field.closest('details').open=true;field.focus();field.select();status.textContent='กรุณาคัดลอกข้อความที่เลือก แล้วนำไปวางใน LINE';}
+});

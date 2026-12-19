@@ -78,3 +78,12 @@
 .request-step-panel>.battery-form-scope{clear:both}
 @media(max-width:760px){.request-route a{padding:10px 12px}.request-review dl{grid-template-columns:1fr;gap:4px}.request-review dd{margin-bottom:9px}.request-step-actions>.button{padding:12px 15px}.request-route a span{font-size:.76rem;padding:0}.request-route a small{font-size:.65rem}}
 .request-card>.request-route{margin:16px 0 8px}.request-card{scroll-margin-top:105px}.request-step-hint{margin:12px 0 2px}
+.request-card{min-width:0}
+#successMsg{scroll-margin-top:110px;margin-top:0}#successMsg:focus{outline:none}
+.request-feedback.sent.awaiting-receipt{background:#f0f8fd;border-color:#9bc6de}
+.request-feedback.sent.awaiting-receipt h2{color:#165d83}
+.request-feedback.sent.awaiting-receipt .eyebrow{color:#356d8d}
+.sent-followup{margin-block:18px;background:#ffffffb8}
+.sent-followup label,.sent-followup p{font-size:.79rem}
+.sent-followup textarea{width:100%;padding:12px;border:1px solid #a1c7d9;border-radius:6px;background:#fff;color:#174967;font:inherit;font-size:.8rem;resize:vertical;margin-block:8px 14px}
+.sent-followup .button{font-size:.79rem}

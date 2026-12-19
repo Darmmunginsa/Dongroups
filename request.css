@@ -160,3 +160,6 @@
  .address-gps,.location-clear{min-height:44px}
  .location-manual{min-height:44px;display:inline-flex;align-items:center}
 }
+@media screen and (max-width:760px){
+ body.service-wizard-active .request-aside,body.service-wizard-active .site-footer{display:none}
+}

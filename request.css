@@ -35,3 +35,19 @@
 .request-hero{padding-block:40px}
 .request-route span{padding:12px 18px}
 @media(max-width:480px){.request-extra>summary span{display:block;margin:5px 0 0 18px}.location-result{align-items:flex-start}.location-map-panel #map{height:220px}.request-card{padding:20px}.request-hero h1{font-size:2.05rem}.request-route{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.request-route span{font-size:.66rem;padding:10px 7px;text-align:center}.address-gps{font-size:.72rem}.request-extra-content{padding-inline:13px}}
+.service-ready-indicator{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:13px 15px;background:#e8f8ef;border:1px solid #a2d6bb;border-radius:8px;color:#166344;font-weight:600}
+.service-ready-indicator small{font-weight:400;color:#437360;margin-left:auto}
+.service-ready-toast{position:fixed;right:24px;bottom:26px;z-index:1200;padding:15px 22px;border:1px solid #80caa5;border-radius:12px;background:#126342;color:#fff;box-shadow:0 8px 28px #124a3526;font-size:.95rem;font-weight:600;pointer-events:none;animation:service-ready-in .22s ease-out}
+@keyframes service-ready-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.service-ready-toast{right:16px;left:16px;bottom:90px;text-align:center}.service-ready-indicator small{margin-left:0;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.service-ready-toast{animation:none}}
+/* A single, linked path through the request form. */
+.request-hero{grid-template-columns:minmax(0,1fr);gap:24px}
+.request-route{display:block;min-width:0;padding:0;border:0;overflow-x:auto;scrollbar-width:thin}
+.request-route ol{display:flex;align-items:center;gap:10px;list-style:none;margin:0;padding:9px 0;white-space:nowrap}
+.request-route li{display:flex;align-items:center;gap:10px;margin:0;padding:0}
+.request-route li+li::before{content:'>';color:#6592aa;font-size:.85rem}
+.request-route a{display:block;padding:8px 10px;border-radius:6px;color:#175471;font-size:.83rem;font-weight:500;text-decoration:none}
+.request-route a:hover,.request-route a:focus-visible{background:#e7f6fe;color:#006c99;text-decoration:underline;text-underline-offset:4px}
+.request-section,.request-submit{scroll-margin-top:110px}
+@media(max-width:760px){.request-route ol,.request-route li{gap:5px}.request-route a{padding:7px 5px;font-size:.76rem}.request-hero{gap:18px}}

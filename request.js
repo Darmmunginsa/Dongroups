@@ -11,6 +11,7 @@ async function sendServiceRequest(payload,config,signal,fetcher=fetch){
 }
 'use strict';
 const serviceForm=document.getElementById('serviceForm');const submitButton=document.getElementById('btnSubmit');const formError=document.getElementById('formError');
+let serviceReady=false,readyToastTimer,readyInputTimer;
 function localServiceDate(now=new Date()){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const get=type=>parts.find(part=>part.type===type).value;return `${get('year')}-${get('month')}-${get('day')}`;}
 function validServicePhone(value){return /^\+?[\d\s().-]+$/.test(value)&&value.replace(/\D/g,'').length>=9&&value.replace(/\D/g,'').length<=15;}
 function validServiceCoordinates(lat,lng){return String(lat??'').trim()!==''&&String(lng??'').trim()!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
@@ -33,7 +34,7 @@ serviceForm.addEventListener('submit',async event=>{
  const date=document.getElementById('preferDate');date.min=localServiceDate();date.setCustomValidity(date.value&&date.value<date.min?'กรุณาเลือกวันนี้หรือวันถัดไป':'');
  if(!date.checkValidity())document.getElementById('contactExtra').open=true;
  if(!serviceForm.reportValidity())return;
- const payload=buildServicePayload(new FormData(serviceForm),services);submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');
+ const payload=buildServicePayload(new FormData(serviceForm),services);submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');hideServiceReadyToast();
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const outcome=await sendServiceRequest(payload,window.SERVICE_CONFIG,controller.signal);
@@ -41,7 +42,7 @@ serviceForm.addEventListener('submit',async event=>{
   const summary=document.getElementById('sentSummary');summary.replaceChildren();for(const text of [`ผู้ติดต่อ: ${payload.name}`,`เบอร์โทร: ${payload.phone}`,`บริการ: ${payload.services}`]){const line=document.createElement('p');line.textContent=text;summary.appendChild(line);}
   // Measurement must never prevent a successful service request from completing.
   try{trackSiteEvent('service_request_confirmed',outcome.requestId);}catch{}
-  serviceForm.hidden=true;const success=document.getElementById('successMsg');success.hidden=false;success.tabIndex=-1;success.focus();
+  serviceForm.hidden=true;hideServiceReadyToast();const success=document.getElementById('successMsg');success.hidden=false;success.tabIndex=-1;success.focus();
  }catch(error){formError.textContent=error.name==='AbortError'?'ยังยืนยันผลการส่งไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ':'ยังยืนยันการรับคำขอไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ';formError.hidden=false;formError.tabIndex=-1;showServiceHandoff(payload);formError.focus();}
  finally{clearTimeout(timeout);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
@@ -53,6 +54,7 @@ function syncServiceAddressValidation(){
  const address=document.getElementById('address'),hasPoint=!!selectedServicePoint();
  address.required=!hasPoint;address.setAttribute('aria-required',String(!hasPoint));
  address.setCustomValidity(address.value.trim()||hasPoint?'':'กรุณากรอกที่อยู่ หรือแนบตำแหน่งหน้างาน');
+ updateServiceReadiness();
  document.getElementById('addressHelp').textContent=hasPoint?'แนบตำแหน่งแล้ว ไม่ต้องกรอกที่อยู่ เพิ่มชื่ออาคารหรือจุดสังเกตได้ถ้าต้องการ':'เลือกอย่างใดอย่างหนึ่ง: กรอกที่อยู่ หรือแนบตำแหน่งหน้างาน';
 }
 function locationBusy(busy){gpsButton.disabled=busy;gpsButton.setAttribute('aria-busy',String(busy));gpsButton.querySelector('span').textContent=busy?'กำลังหาตำแหน่ง…':'ใช้ตำแหน่งปัจจุบัน';}
@@ -129,3 +131,21 @@ serviceForm.addEventListener('reset',()=>{clearServiceLocation();document.queryS
 
 document.getElementById('address').addEventListener('input',syncServiceAddressValidation);
 syncServiceAddressValidation();
+
+function hideServiceReadyToast(){clearTimeout(readyToastTimer);const toast=document.getElementById('serviceReadyToast');toast.hidden=true;toast.textContent='';}
+function updateServiceReadiness({announce=true}={}){
+ const value=id=>document.getElementById(id).value.trim();
+ const ready=!!serviceForm.querySelector('input[name="service"]:checked')&&!!value('name')&&!!value('detail')&&validServicePhone(value('phone'))&&(!!value('address')||!!selectedServicePoint())&&(!value('preferDate')||value('preferDate')>=localServiceDate())&&[...serviceForm.elements].every(field=>field.disabled||!field.willValidate||field.validity.valid);
+ document.getElementById('serviceReadyIndicator').hidden=!ready;
+ if(!ready||serviceForm.hidden)hideServiceReadyToast();
+ else if(!serviceReady&&announce&&!submitButton.disabled){
+  const toast=document.getElementById('serviceReadyToast');toast.textContent='✓ ข้อมูลพร้อมส่ง';toast.hidden=false;
+  readyToastTimer=setTimeout(hideServiceReadyToast,4500);
+ }
+ serviceReady=ready;return ready;
+}
+function scheduleServiceReadiness(){clearTimeout(readyInputTimer);readyInputTimer=setTimeout(()=>updateServiceReadiness(),200);}
+serviceForm.addEventListener('input',scheduleServiceReadiness);
+serviceForm.addEventListener('change',scheduleServiceReadiness);
+serviceForm.addEventListener('reset',()=>{clearTimeout(readyInputTimer);hideServiceReadyToast();document.getElementById('serviceReadyIndicator').hidden=true;setTimeout(()=>{serviceReady=false;updateServiceReadiness({announce:false});},0);});
+updateServiceReadiness({announce:false});

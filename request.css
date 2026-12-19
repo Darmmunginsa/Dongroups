@@ -94,3 +94,19 @@
 .sent-reference button{white-space:nowrap;font-size:.78rem;padding:12px 14px}
 .sent-reference p{font-size:.77rem;margin:10px 0 0}
 @media(max-width:480px){.sent-reference>div{flex-direction:column;align-items:stretch}.sent-reference input{font-size:.92rem}.sent-reference button{width:100%}}
+#requestPrintDocument{display:none}
+@page{size:A4 portrait;margin:15mm}
+@media print{
+ body.service-request-print-ready{background:#fff!important;color:#17354c!important;font-family:'Noto Sans Thai',Arial,sans-serif;font-size:10pt;line-height:1.6;margin:0!important;padding:0!important}
+ body.service-request-print-ready>:not(#requestPrintDocument){display:none!important}
+ body.service-request-print-ready>#requestPrintDocument{display:block!important;width:100%;margin:0;padding:0;color:#17354c!important}
+ #requestPrintDocument header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #1a5a7d;padding-bottom:14px;margin-bottom:18px;break-inside:avoid}
+ #requestPrintDocument header img{width:38px;height:54px;object-fit:contain}
+ #requestPrintDocument header strong{font-size:14pt}#requestPrintDocument header p{margin:3px 0 0;font-size:9pt}
+ #requestPrintDocument h1{font-size:20pt;margin:0 0 5px;color:#17354c}
+ #requestPrintDocument .print-reference{font-size:12pt;font-weight:600;padding:9px 0;margin:0 0 12px;border-bottom:1px solid #bccfdc}
+ #requestPrintDocument dl{margin:0}#requestPrintDocument dl>div{display:grid;grid-template-columns:38mm minmax(0,1fr);gap:5mm;padding:8px 0;border-bottom:1px solid #d8e3ea;break-inside:avoid}
+ #requestPrintDocument dt{font-weight:600}#requestPrintDocument dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+ #requestPrintDocument a{display:block;color:#174967;font-size:9pt;overflow-wrap:anywhere;margin-top:12px}
+ #requestPrintDocument footer{border-top:1px solid #bccfdc;margin-top:22px;padding-top:10px;color:#4b6476;font-size:8.5pt;break-inside:avoid}
+}

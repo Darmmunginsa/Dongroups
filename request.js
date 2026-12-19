@@ -161,6 +161,7 @@ updateServiceReadiness({announce:false});
 
 function showServiceSent(payload,outcome){
  const confirmed=outcome.confirmed,view=document.getElementById('successMsg');
+ renderServiceRequestPrint(payload,outcome);
  formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('serviceReadyIndicator').hidden=true;hideServiceReadyToast();
  serviceForm.hidden=true;document.querySelector('.request-route').hidden=true;document.querySelector('.request-card-heading').hidden=true;
  view.classList.toggle('awaiting-receipt',!confirmed);
@@ -181,3 +182,24 @@ document.getElementById('copySentDetails').addEventListener('click',async()=>{
 
 serviceForm.addEventListener('reset',()=>{serviceReference='';serviceReferenceFingerprint='';document.getElementById('sentReference').value='';document.getElementById('referenceCopyStatus').textContent='';});
 document.getElementById('copySentReference').addEventListener('click',async()=>{const field=document.getElementById('sentReference'),status=document.getElementById('referenceCopyStatus');try{await navigator.clipboard.writeText(field.value);status.textContent='คัดลอกหมายเลขแล้ว นำไปแจ้งทีมงานใน LINE ได้เลย';}catch{field.focus();field.select();status.textContent='กรุณาคัดลอกหมายเลขที่เลือก แล้วนำไปแจ้งทีมงานใน LINE';}});
+
+function renderServiceRequestPrint(payload,outcome){
+ const doc=document.getElementById('requestPrintDocument');doc.replaceChildren();
+ const header=document.createElement('header'),logo=document.createElement('img'),company=document.createElement('div'),name=document.createElement('strong'),contact=document.createElement('p'),title=document.createElement('h1'),reference=document.createElement('p');
+ logo.src='assets/d-on-net-logo-small.webp';logo.alt='D On Net';name.textContent='บริษัท ดี ออน เน็ต จำกัด';contact.textContent='dongroups.com · โทร 065 262 9886 · LINE: donnet2026';company.append(name,contact);header.append(logo,company);title.textContent='สรุปคำขอแจ้งบริการ';reference.className='print-reference';reference.textContent='หมายเลขอ้างอิง: '+serviceReferenceFrom(payload);doc.append(header,title,reference);
+ const rows=[['วันเวลาที่ส่ง',payload.timestamp],['สถานะ',outcome.confirmed?'ระบบรับคำขอแล้ว · รอทีมงานติดต่อกลับ':'ข้อมูลคำขอที่ส่งจากหน้าเว็บ'],['ผู้ติดต่อ',payload.name],['โทรศัพท์',payload.phone],['บริการที่ต้องการ',payload.services],['ยี่ห้อ / รุ่น',[payload.brand,payload.model].filter(v=>v&&v!=='-').join(' / ')||'ให้ทีมงานช่วยตรวจสอบ'],['จำนวนและรายละเอียด',payload.detail.replace(/^เลขอ้างอิงคำขอ: [^\n]+\n/,'')],['ที่อยู่หน้างาน',payload.address]];
+ if(validServiceCoordinates(payload.lat,payload.lng))rows.push(['พิกัดหน้างาน',payload.lat+', '+payload.lng]);
+ if(payload.coordinator&&payload.coordinator!=='-')rows.push(['ผู้ประสานงานสำรอง',payload.coordinator]);
+ if(payload.preferDate&&payload.preferDate!=='-')rows.push(['วันที่สะดวก',payload.preferDate]);
+ if(payload.preferTime&&payload.preferTime!=='-')rows.push(['ช่วงเวลาที่สะดวก',payload.preferTime]);
+ const dl=document.createElement('dl');for(const [label,value]of rows){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;row.append(dt,dd);dl.append(row);}doc.append(dl);
+ if(validServiceCoordinates(payload.lat,payload.lng)){const a=document.createElement('a');a.href='https://www.openstreetmap.org/?mlat='+Number(payload.lat)+'&mlon='+Number(payload.lng)+'#map=17/'+Number(payload.lat)+'/'+Number(payload.lng);a.textContent='แผนที่หน้างาน: '+a.href;doc.append(a);}
+ const footer=document.createElement('footer');footer.textContent='เก็บหมายเลขอ้างอิงนี้สำหรับสอบถามทีมงานผ่าน LINE หรือโทร · เอกสารนี้เป็นสรุปคำขอ ยังไม่ใช่การยืนยันราคาและนัดหมาย';doc.append(footer);document.body.classList.add('service-request-print-ready');
+}
+let servicePrintOriginalTitle='';
+document.getElementById('printSentRequest').addEventListener('click',()=>{
+ if(document.getElementById('successMsg').hidden||!document.getElementById('requestPrintDocument').children.length)return;
+ servicePrintOriginalTitle=document.title;document.title='คำขอแจ้งบริการ '+document.getElementById('sentReference').value;window.print();
+});
+window.addEventListener('afterprint',()=>{if(servicePrintOriginalTitle){document.title=servicePrintOriginalTitle;servicePrintOriginalTitle='';}});
+serviceForm.addEventListener('reset',()=>{document.body.classList.remove('service-request-print-ready');document.getElementById('requestPrintDocument').replaceChildren();if(servicePrintOriginalTitle){document.title=servicePrintOriginalTitle;servicePrintOriginalTitle='';}});

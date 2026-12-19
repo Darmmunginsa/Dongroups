@@ -13,20 +13,22 @@ async function sendServiceRequest(payload,config,signal,fetcher=fetch){
 const serviceForm=document.getElementById('serviceForm');const submitButton=document.getElementById('btnSubmit');const formError=document.getElementById('formError');
 function localServiceDate(now=new Date()){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const get=type=>parts.find(part=>part.type===type).value;return `${get('year')}-${get('month')}-${get('day')}`;}
 function validServicePhone(value){return /^\+?[\d\s().-]+$/.test(value)&&value.replace(/\D/g,'').length>=9&&value.replace(/\D/g,'').length<=15;}
-function buildServicePayload(form,services,now=new Date()){const get=key=>{const value=String(form.get(key)??'').trim();return value==='__other__'&&['brand','model'].includes(key)?String(form.get(key+'Custom')??'').trim()||'ไม่ระบุ':value||'-';};return {timestamp:now.toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}),name:get('name'),phone:get('phone'),services:services.join(', '),brand:get('brand'),model:get('model'),detail:`จำนวน ${get('quantity')} เครื่อง · ${get('detail')}`,address:get('address'),lat:get('lat'),lng:get('lng'),mapLink:get('mapLink'),preferDate:get('preferDate'),preferTime:get('preferTime'),coordinator:get('coordinator'),status:'รอดำเนินการ'};}
+function validServiceCoordinates(lat,lng){return String(lat??'').trim()!==''&&String(lng??'').trim()!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
+function buildServicePayload(form,services,now=new Date()){const get=key=>{const value=String(form.get(key)??'').trim();return value==='__other__'&&['brand','model'].includes(key)?String(form.get(key+'Custom')??'').trim()||'ไม่ระบุ':value||'-';};return {timestamp:now.toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}),name:get('name'),phone:get('phone'),services:services.join(', '),brand:get('brand'),model:get('model'),detail:`จำนวน ${get('quantity')} เครื่อง · ${get('detail')}`,address:String(form.get('address')??'').trim()||(validServiceCoordinates(form.get('lat'),form.get('lng'))?'ตามตำแหน่งหน้างานที่แนบ':'-'),lat:get('lat'),lng:get('lng'),mapLink:get('mapLink'),preferDate:get('preferDate'),preferTime:get('preferTime'),coordinator:get('coordinator'),status:'รอดำเนินการ'};}
 function serviceContactText(payload){return ['ขอประเมินบริการเปลี่ยนแบตเตอรี่ / ดูแล UPS',`ผู้ติดต่อ: ${payload.name}`,`โทร: ${payload.phone}`,`บริการ: ${payload.services}`,`เครื่อง: ${payload.brand} / ${payload.model}`,payload.detail,`สถานที่: ${payload.address}`,payload.mapLink!=='-'?`แผนที่: ${payload.mapLink}`:'',payload.preferDate!=='-'?`วันที่สะดวก: ${payload.preferDate} ${payload.preferTime==='-'?'':payload.preferTime}`:''].filter(Boolean).join('\n');}
 function showServiceHandoff(payload){document.getElementById('handoffText').value=serviceContactText(payload);document.getElementById('serviceHandoff').hidden=false;document.getElementById('handoffStatus').textContent='คัดลอกรายละเอียด แล้วเปิด LINE เพื่อวางและส่งให้ทีมงานด้วยตนเอง';}
 
 document.getElementById('preferDate').min=localServiceDate();
 document.getElementById('copyServiceDetails').addEventListener('click',async()=>{const field=document.getElementById('handoffText');try{await navigator.clipboard.writeText(field.value);document.getElementById('handoffStatus').textContent='คัดลอกแล้ว เปิด LINE แล้ววางข้อความและกดส่งได้เลย';}catch{field.focus();field.select();document.getElementById('handoffStatus').textContent='กรุณาคัดลอกข้อความที่เลือกไว้ แล้วนำไปวางใน LINE';}});
-for(const id of ['name','phone','address','detail','preferDate'])document.getElementById(id).addEventListener('input',event=>event.target.setCustomValidity(''));
+for(const id of ['name','phone','detail','preferDate'])document.getElementById(id).addEventListener('input',event=>event.target.setCustomValidity(''));
 for(const input of serviceForm.querySelectorAll('input[name="service"]'))input.addEventListener('change',()=>{document.getElementById('serviceError').hidden=true;input.removeAttribute('aria-invalid');});
 serviceForm.addEventListener('invalid',event=>{const section=event.target.closest('.request-extra');if(section)section.open=true;},true);
 serviceForm.addEventListener('submit',async event=>{
  event.preventDefault();if(submitButton.disabled)return;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;
  const services=[...serviceForm.querySelectorAll('input[name="service"]:checked')].map(input=>input.value);
  if(!services.length){document.getElementById('serviceError').hidden=false;const first=document.getElementById('s1');first.setAttribute('aria-describedby','serviceError');first.setAttribute('aria-invalid','true');first.focus();return;}
- for(const id of ['name','address','detail']){const field=document.getElementById(id);field.setCustomValidity(field.value.trim()?'':'กรุณากรอกข้อมูลนี้');}
+ for(const id of ['name','detail']){const field=document.getElementById(id);field.setCustomValidity(field.value.trim()?'':'กรุณากรอกข้อมูลนี้');}
+ syncServiceAddressValidation();
  const phone=document.getElementById('phone');phone.setCustomValidity(validServicePhone(phone.value.trim())?'':'กรุณากรอกเบอร์โทรให้ถูกต้อง');
  const date=document.getElementById('preferDate');date.min=localServiceDate();date.setCustomValidity(date.value&&date.value<date.min?'กรุณาเลือกวันนี้หรือวันถัดไป':'');
  if(!date.checkValidity())document.getElementById('contactExtra').open=true;
@@ -47,6 +49,12 @@ document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.
 let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
 const locationMessage=document.getElementById('locationDisplay');
 const gpsButton=document.getElementById('btnGPS');
+function syncServiceAddressValidation(){
+ const address=document.getElementById('address'),hasPoint=!!selectedServicePoint();
+ address.required=!hasPoint;address.setAttribute('aria-required',String(!hasPoint));
+ address.setCustomValidity(address.value.trim()||hasPoint?'':'กรุณากรอกที่อยู่ หรือแนบตำแหน่งหน้างาน');
+ document.getElementById('addressHelp').textContent=hasPoint?'แนบตำแหน่งแล้ว ไม่ต้องกรอกที่อยู่ เพิ่มชื่ออาคารหรือจุดสังเกตได้ถ้าต้องการ':'เลือกอย่างใดอย่างหนึ่ง: กรอกที่อยู่ หรือแนบตำแหน่งหน้างาน';
+}
 function locationBusy(busy){gpsButton.disabled=busy;gpsButton.setAttribute('aria-busy',String(busy));gpsButton.querySelector('span').textContent=busy?'กำลังหาตำแหน่ง…':'ใช้ตำแหน่งปัจจุบัน';}
 function clearServiceLocation(){
  locationVersion++;locationBusy(false);
@@ -55,9 +63,10 @@ function clearServiceLocation(){
  document.getElementById('clearLocation').hidden=true;document.getElementById('locationResult').hidden=true;
  document.getElementById('locationLink').removeAttribute('href');
  document.getElementById('locationMapPanel').hidden=true;document.getElementById('loadMap').setAttribute('aria-expanded','false');
- locationMessage.textContent='แนบตำแหน่งเพิ่มเติมได้ หากอยู่ที่หน้างาน';
+ locationMessage.textContent='หากอยู่หน้างาน กดใช้ตำแหน่งปัจจุบันแทนการกรอกที่อยู่ได้';
+ syncServiceAddressValidation();
 }
-function selectedServicePoint(){const lat=document.getElementById('lat').value,lng=document.getElementById('lng').value;return lat!==''&&lng!==''?{lat:Number(lat),lng:Number(lng)}:null;}
+function selectedServicePoint(){const lat=document.getElementById('lat').value,lng=document.getElementById('lng').value;return validServiceCoordinates(lat,lng)?{lat:Number(lat),lng:Number(lng)}:null;}
 function drawServiceMarker(point){
  if(!serviceMap)return;
  if(serviceMarker)serviceMarker.setLatLng([point.lat,point.lng]);
@@ -71,7 +80,7 @@ function placeServiceMarker(position){
  document.getElementById('mapLink').value=link;document.getElementById('locationLink').href=link;
  document.getElementById('locationResult').hidden=false;document.getElementById('clearLocation').hidden=false;
  locationMessage.textContent='พิกัด '+lat.toFixed(6)+', '+lng.toFixed(6)+' · ตรวจสอบว่าตรงกับหน้างานก่อนส่ง';
- drawServiceMarker({lat,lng});return true;
+ syncServiceAddressValidation();drawServiceMarker({lat,lng});return true;
 }
 function loadLeaflet(){
  if(window.L)return Promise.resolve();if(leafletLoading)return leafletLoading;
@@ -117,3 +126,6 @@ gpsButton.addEventListener('click',()=>{
 });
 document.getElementById('clearLocation').addEventListener('click',clearServiceLocation);
 serviceForm.addEventListener('reset',()=>{clearServiceLocation();document.querySelectorAll('.request-extra').forEach(section=>section.open=false);});
+
+document.getElementById('address').addEventListener('input',syncServiceAddressValidation);
+syncServiceAddressValidation();

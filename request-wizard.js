@@ -1,7 +1,10 @@
 (function(){
  'use strict';
  const form=document.getElementById('serviceForm'),ids=['request-service','request-equipment','request-contact','request-send'],panels=ids.map(id=>document.getElementById(id)),links=[...document.querySelectorAll('.request-route a')],previous=document.getElementById('requestPrevious'),next=document.getElementById('requestNext'),hint=document.getElementById('requestStepHint');
+ const actions=document.querySelector('.request-step-actions'),submit=document.getElementById('btnSubmit'),mobile=matchMedia('(max-width:760px)'),submitHome=document.createComment('submit button position');submit.before(submitHome);
  let current=0,attempted=new Set(),lastHint='';
+ function layoutActions(){if(mobile.matches){if(submit.parentNode!==actions)actions.append(submit);submit.hidden=current!==3;}else{if(submit.previousSibling!==submitHome)submitHome.after(submit);submit.hidden=false;}}
+ function focusMissing(step){const issue=issues(step)[0],field=issue&&document.getElementById(issue.id);if(!field){hint.focus({preventScroll:true});return;}const extra=field.closest('details');if(extra)extra.open=true;field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
  const value=id=>document.getElementById(id).value.trim();
  const fieldNames={quantity:'จำนวนอุปกรณ์ (จำนวนเต็ม 1–9,999)',detail:'อาการหรือรายละเอียด',name:'ชื่อผู้ติดต่อ',phone:'เบอร์โทรศัพท์ที่ถูกต้อง',address:'ที่อยู่หรือพิกัดหน้างาน',preferDate:'วันที่สะดวก (วันนี้หรือวันถัดไป)',brandCustom:'ยี่ห้ออุปกรณ์',modelCustom:'รุ่นอุปกรณ์',coordinator:'ผู้ประสานงานสำรอง'};
  function issues(step){
@@ -35,11 +38,13 @@
   links.forEach((link,index)=>{
    const complete=all[index].length===0;link.classList.toggle('is-complete',complete);link.classList.toggle('is-current',index===current);link.classList.toggle('is-incomplete',attempted.has(index)&&!complete);
    if(index===current)link.setAttribute('aria-current','step');else link.removeAttribute('aria-current');
-   const status=link.querySelector('small');status.textContent=complete?(index===3?'พร้อมส่ง':'✓ กรอกครบแล้ว'):'ยังขาด '+all[index].length+' รายการ';
+   const status=link.querySelector('small');status.textContent=complete?(index===3?'พร้อมส่ง':'✓ ครบแล้ว'):'ขาด '+all[index].length+' รายการ';link.setAttribute('aria-label','ขั้นตอนที่ '+(index+1)+' '+link.querySelector('.step-label').textContent+' · '+status.textContent);
+   const missingIds=new Set(all[index].map(issue=>issue.id));if(index<3)for(const field of panels[index].querySelectorAll('input,select,textarea')){if(attempted.has(index)&&missingIds.has(field.id))field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid');}
   });
   const missing=all[current],text=missing.length?'ยังขาด: '+missing.map(v=>v.text).join(' · '):(current===3?'ข้อมูลครบแล้ว ตรวจทานแล้วกดส่งคำขอได้เลย':'กรอกขั้นตอนนี้ครบแล้ว ไปขั้นตอนถัดไปได้เลย');
   if(text!==lastHint){hint.textContent=text;lastHint=text;}hint.classList.toggle('is-complete',!missing.length);hint.classList.toggle('is-error',attempted.has(current)&&!!missing.length);
   previous.hidden=current===0;next.hidden=current===3;next.textContent=current===2?'ตรวจทานข้อมูล →':'ขั้นตอนถัดไป →';
+  layoutActions();document.querySelector('.request-card-heading .eyebrow').textContent='ขั้นตอนที่ '+(current+1)+' จาก 4';
   if(current===3)review();
  }
  function reveal(index,{focus=true}={}){
@@ -50,10 +55,10 @@
  function goTo(index){
   if(document.getElementById('btnSubmit').disabled)return false;
   index=Math.max(0,Math.min(3,index));
-  if(index>current){for(let i=0;i<index;i++){if(issues(i).length){attempted.add(i);reveal(i);hint.focus({preventScroll:true});return false;}}}
+  if(index>current){for(let i=0;i<index;i++){if(issues(i).length){attempted.add(i);reveal(i);focusMissing(i);return false;}}}
   reveal(index);return true;
  }
- links.forEach((link,index)=>{const label=document.createElement('span'),status=document.createElement('small');label.textContent=link.textContent;link.replaceChildren(label,status);link.addEventListener('click',event=>{event.preventDefault();goTo(index);});});
+ links.forEach((link,index)=>{const number=document.createElement('span'),label=document.createElement('span'),short=document.createElement('span'),status=document.createElement('small');number.className='step-number';number.textContent=String(index+1).padStart(2,'0');label.className='step-label';label.textContent=link.textContent.replace(/^\d+\s*/, '');short.className='step-short-label';short.textContent=['บริการ','อุปกรณ์','ผู้ติดต่อ','ส่งคำขอ'][index];short.setAttribute('aria-hidden','true');link.setAttribute('aria-label',link.textContent);link.replaceChildren(number,label,short,status);link.addEventListener('click',event=>{event.preventDefault();goTo(index);});});
  panels.forEach((panel,index)=>{panel.tabIndex=-1;panel.classList.add('request-step-panel');if(index<3){const legend=panel.querySelector('legend');legend.id='request-step-title-'+index;panel.setAttribute('aria-labelledby',legend.id);}else panel.setAttribute('aria-label','ตรวจทานและส่งคำขอ');});
  previous.addEventListener('click',()=>goTo(current-1));next.addEventListener('click',()=>goTo(current+1));
  form.addEventListener('submit',event=>{
@@ -61,6 +66,7 @@
   for(let i=0;i<3;i++)if(issues(i).length){event.preventDefault();event.stopImmediatePropagation();attempted.add(i);reveal(i);hint.focus({preventScroll:true});return;}
  },true);
  form.addEventListener('reset',()=>{attempted.clear();setTimeout(()=>reveal(0,{focus:false}),0);});
+ mobile.addEventListener('change',refresh);document.body.classList.add('service-wizard-active');document.documentElement.classList.add('service-request-page');
  window.ServiceRequestWizard={refresh,goTo,current:()=>current};
  reveal(0,{focus:false});
 })();

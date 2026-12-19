@@ -110,3 +110,53 @@
  #requestPrintDocument a{display:block;color:#174967;font-size:9pt;overflow-wrap:anywhere;margin-top:12px}
  #requestPrintDocument footer{border-top:1px solid #bccfdc;margin-top:22px;padding-top:10px;color:#4b6476;font-size:8.5pt;break-inside:avoid}
 }
+/* Phone workflow: visible steps and thumb-friendly navigation, without competing bars. */
+.request-route a .step-number{font:600 .72rem Consolas,monospace;color:#567e95}
+.request-route a .step-short-label{display:none}
+.request-field [aria-invalid=true]{border-color:#ba5b47;background:#fff9f6}
+@media screen and (max-width:760px){
+ body.service-wizard-active{--contact-height:calc(88px + env(safe-area-inset-bottom))}
+ body.service-wizard-active .mobile-contact{display:none!important}
+ .request-hero{padding-block:22px 16px;gap:0}
+ .request-hero .eyebrow{font-size:.62rem;margin-bottom:10px}
+ .request-hero h1{font-size:1.65rem;line-height:1.45;letter-spacing:-.025em;margin-bottom:10px}
+ .request-hero h1 br{display:none}.request-hero h1 .gradient-text::before{content:' '}
+ .request-hero>div>p:last-child{font-size:.82rem;margin-bottom:0}
+ .request-layout{padding-bottom:26px}.request-card{padding:16px;border-radius:12px;scroll-margin-top:88px}
+ .request-card-heading{padding-bottom:12px;gap:8px}.request-card-heading .eyebrow{font-size:.73rem;font-family:inherit;font-weight:600;letter-spacing:0;color:#075787}
+ .request-card-heading>span{font-size:.65rem}
+ .request-card>.request-route{margin:14px 0 8px;overflow:visible}
+ .request-route ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;white-space:normal;padding:3px}
+ .request-route li{display:block;min-width:0}.request-route li+li::before{display:none}
+ .request-route a{min-height:82px;min-width:0;align-items:center;justify-content:center;text-align:center;padding:7px 3px;gap:3px;border-radius:9px;text-decoration:none}
+ .request-route a .step-label{display:none}.request-route a .step-short-label{display:block;font-size:.76rem;line-height:1.4}
+ .request-route a .step-number{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#e0eef7;font-size:.7rem;color:#245c7d}
+ .request-route a.is-current .step-number{background:#087fa8;color:#fff}.request-route a.is-complete .step-number{background:#24774f;color:#fff}
+ .request-route a small{font-size:.58rem;line-height:1.35;overflow-wrap:anywhere}
+ .request-step-hint{font-size:.78rem;padding:10px 11px;line-height:1.65}
+ .request-section{padding-block:19px 14px}.request-section legend{margin-bottom:16px;font-size:.95rem}.request-section legend>span{margin-right:8px}
+ .request-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .request-options>label{align-items:flex-start;padding:12px 9px;gap:8px;min-height:96px}.request-options>label>span{min-width:0}
+ .request-options input{width:20px;height:20px;margin-top:2px}.request-options strong{font-size:.79rem;line-height:1.5}.request-options small{font-size:.66rem;line-height:1.6}
+ .request-field{margin-bottom:17px}.request-field>label{font-size:.87rem}
+ .request-field input,.request-field textarea,.request-field select{font-size:16px;min-height:48px;padding:12px}
+ .request-field .address-input textarea{font-size:16px;padding-bottom:62px}
+ .request-extra>summary{font-size:.84rem;min-height:48px;padding:14px 12px}
+ .request-step-actions{position:fixed;z-index:950;bottom:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#f7fcfffa;border-top:1px solid #95bed4;box-shadow:0 -5px 20px #07578715}
+ .request-step-actions>.button{min-height:48px;font-size:.88rem;padding:12px 15px;justify-content:center;margin:0!important}
+ .request-step-actions #requestPrevious{flex:0 0 auto}.request-step-actions #requestNext,.request-step-actions #btnSubmit{flex:1}
+ .request-step-panel:focus-visible{outline:none}
+ .request-submit{padding-top:18px}.request-review>section{padding:14px}
+ .service-ready-toast{bottom:calc(92px + env(safe-area-inset-bottom));font-size:.87rem}
+ body.service-wizard-active.keyboard-open .request-step-actions{position:static;margin-top:16px;padding:12px 0;border-top:1px solid #b4d0df;box-shadow:none;background:transparent}
+}
+@media screen and (max-width:760px){
+ html.service-request-page{scroll-padding-top:84px}
+ .request-card,.request-section,.request-submit{scroll-margin-top:0}
+ .request-route a .step-short-label,.request-route a .step-number{margin:0;padding:0}
+}
+@media screen and (max-width:760px){
+ #successMsg{scroll-margin-top:0}
+ .address-gps,.location-clear{min-height:44px}
+ .location-manual{min-height:44px;display:inline-flex;align-items:center}
+}

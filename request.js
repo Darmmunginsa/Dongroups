@@ -55,7 +55,7 @@ serviceForm.addEventListener('submit',async event=>{
  }catch(error){formError.textContent=error.name==='AbortError'?'ยังยืนยันผลการส่งไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ':'ยังยืนยันการรับคำขอไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ';formError.hidden=false;formError.tabIndex=-1;showServiceHandoff(payload);formError.focus();}
  finally{clearTimeout(timeout);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
-document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;document.querySelector('.request-route').hidden=false;document.querySelector('.request-card-heading').hidden=false;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('sentRequestDetails').value='';document.getElementById('sentFollowup').open=false;clearServiceLocation();document.getElementById('s1').focus();});
+document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;document.body.classList.add('service-wizard-active');document.querySelector('.request-route').hidden=false;document.querySelector('.request-card-heading').hidden=false;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('sentRequestDetails').value='';document.getElementById('sentFollowup').open=false;clearServiceLocation();document.getElementById('s1').focus();});
 let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
 const locationMessage=document.getElementById('locationDisplay');
 const gpsButton=document.getElementById('btnGPS');
@@ -163,7 +163,7 @@ function showServiceSent(payload,outcome){
  const confirmed=outcome.confirmed,view=document.getElementById('successMsg');
  renderServiceRequestPrint(payload,outcome);
  formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('serviceReadyIndicator').hidden=true;hideServiceReadyToast();
- serviceForm.hidden=true;document.querySelector('.request-route').hidden=true;document.querySelector('.request-card-heading').hidden=true;
+ serviceForm.hidden=true;document.body.classList.remove('service-wizard-active');document.querySelector('.request-route').hidden=true;document.querySelector('.request-card-heading').hidden=true;
  view.classList.toggle('awaiting-receipt',!confirmed);
  document.getElementById('sentState').textContent='หมายเลขอ้างอิงสำหรับติดตามคำขอ';
  document.getElementById('sentTitle').textContent=confirmed?'ส่งคำขอเรียบร้อยแล้ว':'ส่งข้อมูลคำขอแล้ว';

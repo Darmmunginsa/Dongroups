@@ -11,11 +11,22 @@ async function sendServiceRequest(payload,config,signal,fetcher=fetch){
 }
 'use strict';
 const serviceForm=document.getElementById('serviceForm');const submitButton=document.getElementById('btnSubmit');const formError=document.getElementById('formError');
-let serviceReady=false,readyToastTimer,readyInputTimer;
+let serviceReady=false,readyToastTimer,readyInputTimer,serviceReference="",serviceReferenceFingerprint="";
 function localServiceDate(now=new Date()){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const get=type=>parts.find(part=>part.type===type).value;return `${get('year')}-${get('month')}-${get('day')}`;}
 function validServicePhone(value){return /^\+?[\d\s().-]+$/.test(value)&&value.replace(/\D/g,'').length>=9&&value.replace(/\D/g,'').length<=15;}
 function validServiceCoordinates(lat,lng){return String(lat??'').trim()!==''&&String(lng??'').trim()!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
 function buildServicePayload(form,services,now=new Date()){const get=key=>{const value=String(form.get(key)??'').trim();return value==='__other__'&&['brand','model'].includes(key)?String(form.get(key+'Custom')??'').trim()||'ไม่ระบุ':value||'-';};return {timestamp:now.toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}),name:get('name'),phone:get('phone'),services:services.join(', '),brand:get('brand'),model:get('model'),detail:`จำนวน ${get('quantity')} เครื่อง · ${get('detail')}`,address:String(form.get('address')??'').trim()||(validServiceCoordinates(form.get('lat'),form.get('lng'))?'ตามตำแหน่งหน้างานที่แนบ':'-'),lat:get('lat'),lng:get('lng'),mapLink:get('mapLink'),preferDate:get('preferDate'),preferTime:get('preferTime'),coordinator:get('coordinator'),status:'รอดำเนินการ'};}
+// A tracking reference is attached to the existing detail field; it is not a server receipt.
+function createServiceReference(){
+ const bytes=new Uint8Array(6);if(globalThis.crypto?.getRandomValues)globalThis.crypto.getRandomValues(bytes);else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+ return 'DN-'+localServiceDate().replaceAll('-','')+'-'+[...bytes].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function prepareServiceReference(payload){
+ const {timestamp,...content}=payload,fingerprint=JSON.stringify(content);
+ if(!serviceReference||fingerprint!==serviceReferenceFingerprint){serviceReference=createServiceReference();serviceReferenceFingerprint=fingerprint;}
+ return {...payload,detail:'เลขอ้างอิงคำขอ: '+serviceReference+'\n'+payload.detail};
+}
+function serviceReferenceFrom(payload){return /^เลขอ้างอิงคำขอ: (DN-\d{8}-[A-F0-9]{12})\n/.exec(payload.detail||'')?.[1]||'';}
 function serviceContactText(payload){return ['ขอประเมินบริการเปลี่ยนแบตเตอรี่ / ดูแล UPS',`ผู้ติดต่อ: ${payload.name}`,`โทร: ${payload.phone}`,`บริการ: ${payload.services}`,`เครื่อง: ${payload.brand} / ${payload.model}`,payload.detail,`สถานที่: ${payload.address}`,payload.mapLink!=='-'?`แผนที่: ${payload.mapLink}`:'',payload.preferDate!=='-'?`วันที่สะดวก: ${payload.preferDate} ${payload.preferTime==='-'?'':payload.preferTime}`:''].filter(Boolean).join('\n');}
 function showServiceHandoff(payload){document.getElementById('handoffText').value=serviceContactText(payload);document.getElementById('serviceHandoff').hidden=false;document.getElementById('handoffStatus').textContent='คัดลอกรายละเอียด แล้วเปิด LINE เพื่อวางและส่งให้ทีมงานด้วยตนเอง';}
 
@@ -34,7 +45,7 @@ serviceForm.addEventListener('submit',async event=>{
  const date=document.getElementById('preferDate');date.min=localServiceDate();date.setCustomValidity(date.value&&date.value<date.min?'กรุณาเลือกวันนี้หรือวันถัดไป':'');
  if(!date.checkValidity())document.getElementById('contactExtra').open=true;
  if(!serviceForm.reportValidity())return;
- const payload=buildServicePayload(new FormData(serviceForm),services);submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');hideServiceReadyToast();
+ const payload=prepareServiceReference(buildServicePayload(new FormData(serviceForm),services));submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');hideServiceReadyToast();
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
  try{
   const outcome=await sendServiceRequest(payload,window.SERVICE_CONFIG,controller.signal);
@@ -153,9 +164,10 @@ function showServiceSent(payload,outcome){
  formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('serviceReadyIndicator').hidden=true;hideServiceReadyToast();
  serviceForm.hidden=true;document.querySelector('.request-route').hidden=true;document.querySelector('.request-card-heading').hidden=true;
  view.classList.toggle('awaiting-receipt',!confirmed);
- document.getElementById('sentState').textContent=confirmed?'ส่งแล้ว · รอทีมงานติดต่อกลับ':'ส่งข้อมูลออกแล้ว · รอยืนยันการรับ';
- document.getElementById('sentTitle').textContent=confirmed?'ส่งคำขอเรียบร้อยแล้ว':'ส่งข้อมูลแล้ว · รอยืนยันการรับ';
- document.getElementById('sentDescription').textContent=confirmed?'ขอบคุณครับ ระบบรับคำขอแล้ว ทีมงานจะติดต่อกลับเพื่อประเมินงานและยืนยันนัดหมาย':'หน้าเว็บส่งข้อมูลออกแล้ว แต่ยังตรวจสอบการรับจากปลายทางไม่ได้ ติดต่อทีมงานทาง LINE หรือโทรเพื่อยืนยันก่อนส่งซ้ำ';
+ document.getElementById('sentState').textContent='หมายเลขอ้างอิงสำหรับติดตามคำขอ';
+ document.getElementById('sentTitle').textContent=confirmed?'ส่งคำขอเรียบร้อยแล้ว':'ส่งข้อมูลคำขอแล้ว';
+ document.getElementById('sentReference').value=serviceReferenceFrom(payload);document.getElementById('referenceCopyStatus').textContent='';
+ document.getElementById('sentDescription').textContent=confirmed?'ขอบคุณครับ ระบบรับคำขอแล้ว ทีมงานจะติดต่อกลับเพื่อประเมินงานและยืนยันนัดหมาย':'ใช้หมายเลขอ้างอิงนี้สอบถามการรับคำขอและนัดหมายกับทีมงานผ่าน LINE หรือโทรได้เลย กรุณาตรวจสอบกับทีมงานก่อนส่งคำขอซ้ำ';
  const summary=document.getElementById('sentSummary');summary.replaceChildren();
  for(const text of ['ผู้ติดต่อ: '+payload.name,'เบอร์โทร: '+payload.phone,'บริการ: '+payload.services]){const line=document.createElement('p');line.textContent=text;summary.appendChild(line);}
  document.getElementById('sentRequestDetails').value=serviceContactText(payload);document.getElementById('sentFollowup').open=false;document.getElementById('sentCopyStatus').textContent='';
@@ -166,3 +178,6 @@ document.getElementById('copySentDetails').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(field.value);status.textContent='คัดลอกแล้ว นำไปวางใน LINE เพื่อสอบถามหรือติดตามได้เลย';}
  catch{field.closest('details').open=true;field.focus();field.select();status.textContent='กรุณาคัดลอกข้อความที่เลือก แล้วนำไปวางใน LINE';}
 });
+
+serviceForm.addEventListener('reset',()=>{serviceReference='';serviceReferenceFingerprint='';document.getElementById('sentReference').value='';document.getElementById('referenceCopyStatus').textContent='';});
+document.getElementById('copySentReference').addEventListener('click',async()=>{const field=document.getElementById('sentReference'),status=document.getElementById('referenceCopyStatus');try{await navigator.clipboard.writeText(field.value);status.textContent='คัดลอกหมายเลขแล้ว นำไปแจ้งทีมงานใน LINE ได้เลย';}catch{field.focus();field.select();status.textContent='กรุณาคัดลอกหมายเลขที่เลือก แล้วนำไปแจ้งทีมงานใน LINE';}});

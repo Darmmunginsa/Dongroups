@@ -19,8 +19,9 @@ function showServiceHandoff(payload){document.getElementById('handoffText').valu
 
 document.getElementById('preferDate').min=localServiceDate();
 document.getElementById('copyServiceDetails').addEventListener('click',async()=>{const field=document.getElementById('handoffText');try{await navigator.clipboard.writeText(field.value);document.getElementById('handoffStatus').textContent='คัดลอกแล้ว เปิด LINE แล้ววางข้อความและกดส่งได้เลย';}catch{field.focus();field.select();document.getElementById('handoffStatus').textContent='กรุณาคัดลอกข้อความที่เลือกไว้ แล้วนำไปวางใน LINE';}});
-for(const id of ['name','phone','address','preferDate'])document.getElementById(id).addEventListener('input',event=>event.target.setCustomValidity(''));
+for(const id of ['name','phone','address','detail','preferDate'])document.getElementById(id).addEventListener('input',event=>event.target.setCustomValidity(''));
 for(const input of serviceForm.querySelectorAll('input[name="service"]'))input.addEventListener('change',()=>{document.getElementById('serviceError').hidden=true;input.removeAttribute('aria-invalid');});
+serviceForm.addEventListener('invalid',event=>{const section=event.target.closest('.request-extra');if(section)section.open=true;},true);
 serviceForm.addEventListener('submit',async event=>{
  event.preventDefault();if(submitButton.disabled)return;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;
  const services=[...serviceForm.querySelectorAll('input[name="service"]:checked')].map(input=>input.value);
@@ -28,6 +29,7 @@ serviceForm.addEventListener('submit',async event=>{
  for(const id of ['name','address','detail']){const field=document.getElementById(id);field.setCustomValidity(field.value.trim()?'':'กรุณากรอกข้อมูลนี้');}
  const phone=document.getElementById('phone');phone.setCustomValidity(validServicePhone(phone.value.trim())?'':'กรุณากรอกเบอร์โทรให้ถูกต้อง');
  const date=document.getElementById('preferDate');date.min=localServiceDate();date.setCustomValidity(date.value&&date.value<date.min?'กรุณาเลือกวันนี้หรือวันถัดไป':'');
+ if(!date.checkValidity())document.getElementById('contactExtra').open=true;
  if(!serviceForm.reportValidity())return;
  const payload=buildServicePayload(new FormData(serviceForm),services);submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
@@ -42,15 +44,34 @@ serviceForm.addEventListener('submit',async event=>{
  finally{clearTimeout(timeout);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
 document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;clearServiceLocation();document.getElementById('s1').focus();});
-let serviceMap,serviceMarker,leafletLoading;
+let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
 const locationMessage=document.getElementById('locationDisplay');
-function clearServiceLocation(){for(const id of ['lat','lng','mapLink'])document.getElementById(id).value='';if(serviceMarker&&serviceMap){serviceMap.removeLayer(serviceMarker);serviceMarker=null;}document.getElementById('clearLocation').hidden=true;locationMessage.textContent='กรอกที่อยู่และส่งคำขอได้โดยไม่ต้องปักหมุด';}
+const gpsButton=document.getElementById('btnGPS');
+function locationBusy(busy){gpsButton.disabled=busy;gpsButton.setAttribute('aria-busy',String(busy));gpsButton.querySelector('span').textContent=busy?'กำลังหาตำแหน่ง…':'ใช้ตำแหน่งปัจจุบัน';}
+function clearServiceLocation(){
+ locationVersion++;locationBusy(false);
+ for(const id of ['lat','lng','mapLink'])document.getElementById(id).value='';
+ if(serviceMarker&&serviceMap){serviceMap.removeLayer(serviceMarker);serviceMarker=null;}
+ document.getElementById('clearLocation').hidden=true;document.getElementById('locationResult').hidden=true;
+ document.getElementById('locationLink').removeAttribute('href');
+ document.getElementById('locationMapPanel').hidden=true;document.getElementById('loadMap').setAttribute('aria-expanded','false');
+ locationMessage.textContent='แนบตำแหน่งเพิ่มเติมได้ หากอยู่ที่หน้างาน';
+}
+function selectedServicePoint(){const lat=document.getElementById('lat').value,lng=document.getElementById('lng').value;return lat!==''&&lng!==''?{lat:Number(lat),lng:Number(lng)}:null;}
+function drawServiceMarker(point){
+ if(!serviceMap)return;
+ if(serviceMarker)serviceMarker.setLatLng([point.lat,point.lng]);
+ else{serviceMarker=L.marker([point.lat,point.lng],{draggable:true,autoPan:true,title:'สถานที่รับบริการ'}).addTo(serviceMap);serviceMarker.on('dragend',()=>placeServiceMarker(serviceMarker.getLatLng()));}
+}
 function placeServiceMarker(position){
- const lat=Number(position.lat),lng=Number(position.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
- if(serviceMarker)serviceMarker.setLatLng([lat,lng]);else{serviceMarker=L.marker([lat,lng],{draggable:true,autoPan:true,title:'สถานที่รับบริการ'}).addTo(serviceMap);serviceMarker.on('dragend',()=>placeServiceMarker(serviceMarker.getLatLng()));}
+ const lat=Number(position.lat),lng=Number(position.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return false;
+ locationVersion++;locationBusy(false);
  document.getElementById('lat').value=lat.toFixed(6);document.getElementById('lng').value=lng.toFixed(6);
- document.getElementById('mapLink').value=`https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
- document.getElementById('clearLocation').hidden=false;locationMessage.textContent=`เลือกตำแหน่งแล้ว: ${lat.toFixed(6)}, ${lng.toFixed(6)} (ลากหมุดเพื่อปรับได้)`;
+ const link='https://www.openstreetmap.org/?mlat='+lat.toFixed(6)+'&mlon='+lng.toFixed(6)+'#map=17/'+lat.toFixed(6)+'/'+lng.toFixed(6);
+ document.getElementById('mapLink').value=link;document.getElementById('locationLink').href=link;
+ document.getElementById('locationResult').hidden=false;document.getElementById('clearLocation').hidden=false;
+ locationMessage.textContent='พิกัด '+lat.toFixed(6)+', '+lng.toFixed(6)+' · ตรวจสอบว่าตรงกับหน้างานก่อนส่ง';
+ drawServiceMarker({lat,lng});return true;
 }
 function loadLeaflet(){
  if(window.L)return Promise.resolve();if(leafletLoading)return leafletLoading;
@@ -61,19 +82,38 @@ function loadLeaflet(){
   script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Map library unavailable'));};document.head.appendChild(script);
  }).catch(error=>{leafletLoading=null;throw error;});return leafletLoading;
 }
-document.getElementById('loadMap').addEventListener('click',async()=>{
- const button=document.getElementById('loadMap');if(button.disabled)return;
- document.getElementById('map').hidden=false;if(serviceMap){serviceMap.invalidateSize();return;}
- button.disabled=true;locationMessage.textContent='กำลังเปิดแผนที่ OpenStreetMap…';
- try{await loadLeaflet();serviceMap=L.map('map',{scrollWheelZoom:false}).setView([13.7563,100.5018],12);const tiles=L.tileLayer(window.SERVICE_CONFIG.tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(serviceMap);tiles.on('tileerror',()=>{locationMessage.textContent='ภาพแผนที่บางส่วนโหลดไม่ได้ ลองเปิดใหม่ หรือส่งคำขอโดยกรอกที่อยู่ได้';});serviceMap.on('click',event=>placeServiceMarker(event.latlng));document.getElementById('btnGPS').disabled=false;button.hidden=true;locationMessage.textContent='คลิกบนแผนที่เพื่อปักหมุด หรือใช้ตำแหน่งปัจจุบัน';serviceMap.invalidateSize();}
- catch{locationMessage.textContent='แผนที่โหลดไม่ได้ ลองเปิดอีกครั้ง หรือกรอกที่อยู่และส่งคำขอได้';}
- finally{button.disabled=false;}
-});
-document.querySelector('.request-map-details').addEventListener('toggle',event=>{if(event.target.open&&serviceMap)requestAnimationFrame(()=>serviceMap.invalidateSize());});
-document.getElementById('btnGPS').addEventListener('click',()=>{
- if(!serviceMap)return;if(!navigator.geolocation){locationMessage.textContent='เบราว์เซอร์นี้ใช้ตำแหน่งไม่ได้ กรุณาปักหมุดเอง';return;}
- const button=document.getElementById('btnGPS');button.disabled=true;locationMessage.textContent='กำลังค้นหาตำแหน่งปัจจุบัน…';
- navigator.geolocation.getCurrentPosition(position=>{const point={lat:position.coords.latitude,lng:position.coords.longitude};serviceMap.setView([point.lat,point.lng],17);placeServiceMarker(point);button.disabled=false;},()=>{locationMessage.textContent='ยังระบุตำแหน่งไม่ได้ กรุณาปักหมุดเอง';button.disabled=false;},{timeout:10000,maximumAge:60000});
+
+async function openServiceMap(){
+ const panel=document.getElementById('locationMapPanel'),button=document.getElementById('loadMap');panel.hidden=false;button.setAttribute('aria-expanded','true');
+ if(serviceMap){serviceMap.invalidateSize();return true;}
+ if(mapOpening)return mapOpening;
+ button.disabled=true;const version=locationVersion;
+ mapOpening=(async()=>{try{
+  await loadLeaflet();
+  const point=selectedServicePoint();
+  serviceMap=L.map('map',{scrollWheelZoom:false}).setView(point?[point.lat,point.lng]:[13.7563,100.5018],point?17:12);
+  const tiles=L.tileLayer(window.SERVICE_CONFIG?.tileUrl||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(serviceMap);
+  tiles.on('tileerror',()=>{if(!panel.hidden)locationMessage.textContent='ภาพแผนที่โหลดไม่ครบ พิกัดที่เลือกยังแนบอยู่ เปิดลิงก์แผนที่เพื่อตรวจสอบได้';});
+  serviceMap.on('click',event=>placeServiceMarker(event.latlng));if(point)drawServiceMarker(point);serviceMap.invalidateSize();return true;
+ }catch{
+  panel.hidden=true;button.setAttribute('aria-expanded','false');
+  if(version===locationVersion)locationMessage.textContent=selectedServicePoint()?'แนบพิกัดแล้ว แต่แผนที่โหลดไม่ได้ เปิดลิงก์ด้านบนเพื่อตรวจสอบได้':'แผนที่โหลดไม่ได้ ลองอีกครั้ง หรือกรอกที่อยู่และส่งคำขอได้';
+  return false;
+ }finally{button.disabled=false;mapOpening=null;}})();return mapOpening;
+}
+document.getElementById('loadMap').addEventListener('click',()=>openServiceMap());
+gpsButton.addEventListener('click',()=>{
+ if(gpsButton.disabled)return;
+ if(!navigator.geolocation){locationMessage.textContent='เบราว์เซอร์นี้ใช้ตำแหน่งไม่ได้ กรุณากรอกที่อยู่หรือเลือกตำแหน่งบนแผนที่เอง';return;}
+ const version=++locationVersion;locationBusy(true);locationMessage.textContent='กำลังค้นหาตำแหน่งปัจจุบัน กรุณาอนุญาตให้เบราว์เซอร์ใช้ตำแหน่ง';
+ navigator.geolocation.getCurrentPosition(async position=>{
+  if(version!==locationVersion)return;
+  if(!placeServiceMarker({lat:position.coords.latitude,lng:position.coords.longitude})){locationBusy(false);locationMessage.textContent='พิกัดไม่ถูกต้อง กรุณาลองอีกครั้ง';return;}
+  const point=selectedServicePoint();await openServiceMap();if(point&&serviceMap&&!document.getElementById('locationMapPanel').hidden){const latest=selectedServicePoint();if(latest)serviceMap.setView([latest.lat,latest.lng],17);}
+ },error=>{
+  if(version!==locationVersion)return;locationBusy(false);
+  locationMessage.textContent=error.code===1?'ยังไม่ได้รับอนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งในเบราว์เซอร์ หรือเลือกบนแผนที่เอง':error.code===3?'ค้นหาตำแหน่งนานเกินไป ลองใหม่ หรือเลือกบนแผนที่เอง':'ยังระบุตำแหน่งไม่ได้ ลองใหม่ หรือกรอกที่อยู่ได้';
+ },{timeout:10000,maximumAge:60000,enableHighAccuracy:true});
 });
 document.getElementById('clearLocation').addEventListener('click',clearServiceLocation);
-document.getElementById('address').addEventListener('input',()=>{if(document.getElementById('lat').value){clearServiceLocation();locationMessage.textContent='ที่อยู่เปลี่ยนแล้ว กรุณาปักหมุดใหม่หากต้องการแนบตำแหน่ง';}});
+serviceForm.addEventListener('reset',()=>{clearServiceLocation();document.querySelectorAll('.request-extra').forEach(section=>section.open=false);});

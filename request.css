@@ -8,3 +8,30 @@
 .service-handoff{background:#eefaff;border:1px solid #79b9d1;padding:20px;border-radius:8px;margin-block:16px}.service-handoff h2{font-size:1.1rem}.service-handoff p,.service-handoff label{font-size:.82rem}.service-handoff textarea{display:block;width:100%;box-sizing:border-box;padding:12px;resize:vertical;white-space:pre-wrap;font:inherit;font-size:.85rem;color:#174e70;background:#fff;border:1px solid #8fc4d9;border-radius:6px;margin-block:10px}.service-handoff .hero-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.service-handoff .button{font-size:.8rem}@media(max-width:480px){.service-handoff .hero-actions{flex-direction:column;align-items:stretch}.service-handoff .button{justify-content:center}}
 
 .service-handoff .button{background:#087d50;color:#fff;border:1px solid #087d50;box-shadow:none}.service-handoff .button.secondary{background:#fff;color:#075787;border:1px solid #75b2cd;box-shadow:none}
+/* A shorter request form, with location controls next to the address they describe. */
+.request-extra{border:1px solid #bed9e8;border-radius:9px;background:#fff;margin:5px 0 18px;clear:both}
+.request-extra>summary{cursor:pointer;padding:15px 17px;color:#16536e;font-size:.82rem;font-weight:600;list-style-position:inside}
+.request-extra>summary span{font-size:.7rem;font-weight:400;color:#628196;margin-left:8px}
+.request-extra[open]>summary{border-bottom:1px solid #dbeaf2}
+.request-extra-content{padding:19px 17px 2px}
+.catalog-search-field{display:none!important}
+.address-input{position:relative;background:#fff;border:1px solid #92bed7;border-radius:9px;overflow:hidden}
+.address-input:focus-within{outline:2px solid #0985b3;outline-offset:2px}
+.request-field .address-input textarea{border:0;border-radius:9px;padding:15px 16px 62px;min-height:142px;outline:none;background:transparent}
+.address-gps{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 11px;background:#e8f6fc;border:1px solid #b8dce9;border-radius:7px;color:#086c93;font:inherit;font-size:.73rem;font-weight:600;cursor:pointer}
+.address-gps svg{width:19px;height:19px;flex:none}
+.address-gps:hover{background:#d7f0fb;border-color:#6bb9d4}
+.address-gps:disabled{opacity:.65;cursor:wait}
+.location-result{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;margin-top:12px;border:1px solid #a2d4cb;border-radius:8px;background:#edf9f5}
+.location-result strong{display:block;color:#176a55;font-size:.8rem}
+.location-result a{display:inline-block;margin-top:5px;color:#066f83;font-size:.73rem;text-decoration:underline}
+.location-clear{background:#fff;border:1px solid #bfded5;border-radius:6px;white-space:nowrap;padding:8px 10px;color:#41675d;font:inherit;font-size:.7rem;cursor:pointer}
+.location-status{min-height:1.4em;overflow-wrap:anywhere}
+.location-manual{margin-top:8px;font-size:.74rem}
+.location-map-panel{padding:0 0 12px}
+.location-map-panel #map{height:240px;margin:12px 0}
+.location-map-panel>.text-link{font-size:.72rem}
+.request-section{padding-top:24px;padding-bottom:22px}
+.request-hero{padding-block:40px}
+.request-route span{padding:12px 18px}
+@media(max-width:480px){.request-extra>summary span{display:block;margin:5px 0 0 18px}.location-result{align-items:flex-start}.location-map-panel #map{height:220px}.request-card{padding:20px}.request-hero h1{font-size:2.05rem}.request-route{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.request-route span{font-size:.66rem;padding:10px 7px;text-align:center}.address-gps{font-size:.72rem}.request-extra-content{padding-inline:13px}}

@@ -142,7 +142,7 @@ function updateServiceReadiness({announce=true}={}){
   const toast=document.getElementById('serviceReadyToast');toast.textContent='✓ ข้อมูลพร้อมส่ง';toast.hidden=false;
   readyToastTimer=setTimeout(hideServiceReadyToast,4500);
  }
- serviceReady=ready;return ready;
+ serviceReady=ready;if(window.ServiceRequestWizard)window.ServiceRequestWizard.refresh();return ready;
 }
 function scheduleServiceReadiness(){clearTimeout(readyInputTimer);readyInputTimer=setTimeout(()=>updateServiceReadiness(),200);}
 serviceForm.addEventListener('input',scheduleServiceReadiness);

@@ -51,3 +51,30 @@
 .request-route a:hover,.request-route a:focus-visible{background:#e7f6fe;color:#006c99;text-decoration:underline;text-underline-offset:4px}
 .request-section,.request-submit{scroll-margin-top:110px}
 @media(max-width:760px){.request-route ol,.request-route li{gap:5px}.request-route a{padding:7px 5px;font-size:.76rem}.request-hero{gap:18px}}
+/* Guided form: one panel at a time; completed steps stay editable. */
+.request-route a{display:flex;flex-direction:column;gap:4px;border:1px solid #b9d7e6;background:#f4fbff;padding:12px 16px;min-height:67px}
+.request-route a span{background:none;border:0;padding:0;font:inherit;color:inherit}
+.request-route a small{font-size:.68rem;font-weight:400;color:#627d90}
+.request-route a.is-complete{background:#e7f7ee;border-color:#80c7a1;color:#175e41}
+.request-route a.is-complete small{color:#237449}
+.request-route a.is-current{outline:2px solid #0080aa;outline-offset:2px}
+.request-route a.is-incomplete{border-color:#c88b68;background:#fff6ec}
+.request-step-panel{outline:none;min-width:0}
+.request-step-panel:focus-visible{outline:2px solid #0e8bb2;outline-offset:6px}
+.request-step-hint{padding:13px 15px;border-radius:8px;background:#edf4f9;border:1px solid #c0d8e8;font-size:.8rem;color:#4c6d84;line-height:1.8;overflow-wrap:anywhere}
+.request-step-hint.is-complete{background:#edf9f2;border-color:#b1d9bf;color:#276447}
+.request-step-hint.is-error{background:#fff5e9;border-color:#d7ac7a;color:#895b1c}
+.request-step-actions{display:flex;justify-content:space-between;gap:14px;padding-top:14px}
+.request-step-actions #requestNext{margin-left:auto}
+.request-step-actions>.button{font-size:.83rem;padding:13px 20px}
+.request-review-title{font-size:1.16rem;margin:0 0 10px;color:#174967}
+.request-review{display:grid;gap:14px;margin:20px 0}
+.request-review>section{border:1px solid #b7d7e7;border-radius:9px;background:#fff;padding:18px;display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px}
+.request-review h3{margin:0;font-size:.91rem}
+.request-review .text-button{margin:0;font-size:.75rem}
+.request-review dl{grid-column:1/-1;display:grid;grid-template-columns:140px minmax(0,1fr);gap:9px 15px;margin:0;font-size:.81rem}
+.request-review dt{color:#658092}.request-review dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#164661}
+.request-review a{grid-column:1/-1;font-size:.77rem}
+.request-step-panel>.battery-form-scope{clear:both}
+@media(max-width:760px){.request-route a{padding:10px 12px}.request-review dl{grid-template-columns:1fr;gap:4px}.request-review dd{margin-bottom:9px}.request-step-actions>.button{padding:12px 15px}.request-route a span{font-size:.76rem;padding:0}.request-route a small{font-size:.65rem}}
+.request-card>.request-route{margin:16px 0 8px}.request-card{scroll-margin-top:105px}.request-step-hint{margin:12px 0 2px}

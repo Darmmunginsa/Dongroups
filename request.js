@@ -203,6 +203,7 @@ function renderServiceRequestPrint(payload,outcome){
 let servicePrintOriginalTitle='';
 document.getElementById('printSentRequest').addEventListener('click',()=>{
  if(document.getElementById('successMsg').hidden||!document.getElementById('requestPrintDocument').children.length)return;
+ if(window.ServiceRequestPDF&&window.matchMedia('(max-width:760px)').matches){ServiceRequestPDF.save();return;}
  servicePrintOriginalTitle=document.title;document.title='คำขอแจ้งบริการ '+document.getElementById('sentReference').value;window.print();
 });
 window.addEventListener('afterprint',()=>{if(servicePrintOriginalTitle){document.title=servicePrintOriginalTitle;servicePrintOriginalTitle='';}});

@@ -31,8 +31,12 @@ The verified B2 endpoint was updated to **version 5**, keeping its original URL/
 - Requests without photos retain their existing transport and fields.
 - Photos must be acknowledged before the main form is sent. On failure, text, location and images remain available. Selected images are never silently dropped.
 - Labeled Drive URLs are appended to the existing `detail` field so the current sheet and notification email carry them without new columns.
-- The root folder is private in the deployment owner's Drive. Each request reference has its own subfolder. No public link sharing is enabled; the owner can grant the intended staff access to the root folder if needed.
+- The root folder is private in the deployment owner's Drive. Each request reference has its own subfolder. No public link sharing is enabled. With the owner's explicit confirmation, admin@dongroups.com now has Viewer access on the root folder, inherited by existing request images and future uploads. Verified on an existing customer request image; general access remains Restricted.
 - Unchanged retries retain photo IDs/reference and reuse uploaded files. Changed photos or request contents receive a new reference.
 - Smoke tests use generated images only, without customer data, form records or notification emails.
 
 Official references: [Content Service redirects](https://developers.google.com/apps-script/guides/content#redirects), [Drive folders](https://developers.google.com/apps-script/reference/drive/folder).
+
+## Mobile PDF
+
+The mobile summary generates an A4 PDF locally via request-pdf.js; it does not depend on window.print(), which embedded browsers may ignore. Thai text and selected images are drawn into page images and embedded in the PDF, without sending the document to another service. The generated PDF offers an explicit download and, when supported, a file-share button. LINE/webview users receive an explicit download control rather than an automatic download. Desktop native printing remains available.

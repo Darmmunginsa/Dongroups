@@ -203,3 +203,7 @@ document.getElementById('printSentRequest').addEventListener('click',()=>{
 });
 window.addEventListener('afterprint',()=>{if(servicePrintOriginalTitle){document.title=servicePrintOriginalTitle;servicePrintOriginalTitle='';}});
 serviceForm.addEventListener('reset',()=>{document.body.classList.remove('service-request-print-ready');document.getElementById('requestPrintDocument').replaceChildren();if(servicePrintOriginalTitle){document.title=servicePrintOriginalTitle;servicePrintOriginalTitle='';}});
+
+function fitSentRequestDetails(){const panel=document.getElementById('sentFollowup');if(!panel.open||document.getElementById('successMsg').hidden)return;const field=document.getElementById('sentRequestDetails');field.style.height='auto';field.style.height=field.scrollHeight+'px';}
+document.getElementById('sentFollowup').addEventListener('toggle',()=>requestAnimationFrame(fitSentRequestDetails));
+window.addEventListener('resize',()=>requestAnimationFrame(fitSentRequestDetails));

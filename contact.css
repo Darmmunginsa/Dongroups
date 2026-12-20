@@ -12,3 +12,9 @@
 .request-feedback.sent .hero-actions .button.secondary:visited{color:#075787}
 .request-feedback.sent .hero-actions .button.secondary:hover,.request-feedback.sent .hero-actions .button.secondary:focus-visible{background:#e2f3fc;color:#06476d;border-color:#347fa5;box-shadow:none}
 @media(max-width:760px){.text-link.request-form-cta{width:100%;padding:14px 16px;font-size:.9rem}.request-feedback.sent .hero-actions{display:flex;flex-wrap:wrap;gap:10px}.request-feedback.sent .hero-actions>.button{justify-content:center}}
+/* On phones the persistent contact bar replaces repeated marketing contact blocks. */
+@media screen and (max-width:760px){
+ .ads-hero .hero-actions,.service-hero .hero-actions,.request-support,.site-footer .line-contact{display:none}
+ .contact-banner a[href^="https://line.me/"],.contact-banner a[href^="tel:"],.warranty-workspace a.button[href^="https://line.me/"],.site-footer .footer-top>a[href^="tel:"],.site-footer .footer-bottom a[href^="https://line.me/"]{display:none}
+ .ads-hero .ads-contact-note{display:none}
+}

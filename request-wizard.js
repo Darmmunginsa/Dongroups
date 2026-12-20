@@ -10,6 +10,7 @@
  function issues(step){
   if(step===3)return [0,1,2].flatMap(issues);
   const missing=[];
+  if(step===1&&typeof RequestPhotos!=='undefined'&&RequestPhotos.busy())missing.push({id:'modelPhotos',text:'รอเตรียมรูปให้เสร็จ'});
   if(step===0&&!form.querySelector('input[name="service"]:checked'))missing.push({id:'s1',text:'เลือกบริการอย่างน้อย 1 รายการ'});
   for(const field of panels[step].querySelectorAll('input,select,textarea')){
    if(field.disabled||!field.willValidate||field.type==='checkbox')continue;
@@ -31,7 +32,7 @@
    rows.forEach(([label,value])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;dl.append(dt,dd);});section.append(dl);
    if(index===2&&selectedServicePoint()){const point=selectedServicePoint(),a=document.createElement('a');a.href='https://www.openstreetmap.org/?mlat='+point.lat+'&mlon='+point.lng+'#map=17/'+point.lat+'/'+point.lng;a.target='_blank';a.rel='noopener';a.className='text-link';a.textContent='ดูตำแหน่งหน้างาน ↗';section.append(a);}
    host.append(section);
-  });
+  });if(typeof RequestPhotos!=='undefined')RequestPhotos.previews(host);
  }
  function refresh(){
   const all=panels.map((_,i)=>issues(i));

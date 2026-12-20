@@ -22,7 +22,7 @@ function createServiceReference(){
  return 'DN-'+localServiceDate().replaceAll('-','')+'-'+[...bytes].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
 }
 function prepareServiceReference(payload){
- const {timestamp,...content}=payload,fingerprint=JSON.stringify(content);
+ const {timestamp,...content}=payload,fingerprint=JSON.stringify({...content,photoSignature:typeof RequestPhotos==='undefined'?'':RequestPhotos.signature()});
  if(!serviceReference||fingerprint!==serviceReferenceFingerprint){serviceReference=createServiceReference();serviceReferenceFingerprint=fingerprint;}
  return {...payload,detail:'เลขอ้างอิงคำขอ: '+serviceReference+'\n'+payload.detail};
 }
@@ -44,16 +44,19 @@ serviceForm.addEventListener('submit',async event=>{
  const phone=document.getElementById('phone');phone.setCustomValidity(validServicePhone(phone.value.trim())?'':'กรุณากรอกเบอร์โทรให้ถูกต้อง');
  const date=document.getElementById('preferDate');date.min=localServiceDate();date.setCustomValidity(date.value&&date.value<date.min?'กรุณาเลือกวันนี้หรือวันถัดไป':'');
  if(!date.checkValidity())document.getElementById('contactExtra').open=true;
+ if(typeof RequestPhotos!=='undefined'&&RequestPhotos.busy()){formError.textContent='กำลังเตรียมรูป กรุณารอสักครู่';formError.hidden=false;return;}
  if(!serviceForm.reportValidity())return;
- const payload=prepareServiceReference(buildServicePayload(new FormData(serviceForm),services));submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');hideServiceReadyToast();
- const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
+ let payload=prepareServiceReference(buildServicePayload(new FormData(serviceForm),services));submitButton.disabled=true;submitButton.textContent='กำลังส่งคำขอ…';serviceForm.setAttribute('aria-busy','true');hideServiceReadyToast();
+ if(typeof RequestPhotos!=='undefined')RequestPhotos.setLocked(true);
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),typeof RequestPhotos!=='undefined'&&RequestPhotos.signature()?60000:20000);
  try{
+  if(typeof RequestPhotos!=='undefined'){if(RequestPhotos.signature())submitButton.textContent='กำลังส่งรูปประกอบ…';payload=await RequestPhotos.attach(payload,controller.signal);submitButton.textContent='กำลังส่งคำขอ…';}
   const outcome=await sendServiceRequest(payload,window.SERVICE_CONFIG,controller.signal);
   showServiceSent(payload,outcome);
   if(outcome.confirmed){try{trackSiteEvent('service_request_confirmed',outcome.requestId);}catch{}}
 
  }catch(error){formError.textContent=error.name==='AbortError'?'ยังยืนยันผลการส่งไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ':'ยังยืนยันการรับคำขอไม่ได้ กรุณาติดต่อทีมงานก่อนส่งซ้ำ ข้อมูลที่กรอกยังอยู่ครบ';formError.hidden=false;formError.tabIndex=-1;showServiceHandoff(payload);formError.focus();}
- finally{clearTimeout(timeout);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
+ finally{clearTimeout(timeout);if(typeof RequestPhotos!=='undefined')RequestPhotos.setLocked(false);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
 document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;document.body.classList.add('service-wizard-active');document.querySelector('.request-route').hidden=false;document.querySelector('.request-card-heading').hidden=false;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('sentRequestDetails').value='';document.getElementById('sentFollowup').open=false;clearServiceLocation();document.getElementById('s1').focus();});
 let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
@@ -144,7 +147,7 @@ syncServiceAddressValidation();
 function hideServiceReadyToast(){clearTimeout(readyToastTimer);const toast=document.getElementById('serviceReadyToast');toast.hidden=true;toast.textContent='';}
 function updateServiceReadiness({announce=true}={}){
  const value=id=>document.getElementById(id).value.trim();
- const ready=!!serviceForm.querySelector('input[name="service"]:checked')&&!!value('name')&&!!value('detail')&&validServicePhone(value('phone'))&&(!!value('address')||!!selectedServicePoint())&&(!value('preferDate')||value('preferDate')>=localServiceDate())&&[...serviceForm.elements].every(field=>field.disabled||!field.willValidate||field.validity.valid);
+ const ready=(typeof RequestPhotos==='undefined'||!RequestPhotos.busy())&&!!serviceForm.querySelector('input[name="service"]:checked')&&!!value('name')&&!!value('detail')&&validServicePhone(value('phone'))&&(!!value('address')||!!selectedServicePoint())&&(!value('preferDate')||value('preferDate')>=localServiceDate())&&[...serviceForm.elements].every(field=>field.disabled||!field.willValidate||field.validity.valid);
  document.getElementById('serviceReadyIndicator').hidden=!ready||serviceForm.hidden;
  if(!ready||serviceForm.hidden)hideServiceReadyToast();
  else if(!serviceReady&&announce&&!submitButton.disabled){
@@ -155,7 +158,7 @@ function updateServiceReadiness({announce=true}={}){
 }
 function scheduleServiceReadiness(){clearTimeout(readyInputTimer);readyInputTimer=setTimeout(()=>updateServiceReadiness(),200);}
 serviceForm.addEventListener('input',scheduleServiceReadiness);
-serviceForm.addEventListener('change',scheduleServiceReadiness);
+serviceForm.addEventListener('change',scheduleServiceReadiness);serviceForm.addEventListener('request-photos-change',scheduleServiceReadiness);
 serviceForm.addEventListener('reset',()=>{clearTimeout(readyInputTimer);hideServiceReadyToast();document.getElementById('serviceReadyIndicator').hidden=true;setTimeout(()=>{serviceReady=false;updateServiceReadiness({announce:false});},0);});
 updateServiceReadiness({announce:false});
 
@@ -194,6 +197,7 @@ function renderServiceRequestPrint(payload,outcome){
  if(payload.preferTime&&payload.preferTime!=='-')rows.push(['ช่วงเวลาที่สะดวก',payload.preferTime]);
  const dl=document.createElement('dl');for(const [label,value]of rows){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;row.append(dt,dd);dl.append(row);}doc.append(dl);
  if(validServiceCoordinates(payload.lat,payload.lng)){const a=document.createElement('a');a.href='https://www.openstreetmap.org/?mlat='+Number(payload.lat)+'&mlon='+Number(payload.lng)+'#map=17/'+Number(payload.lat)+'/'+Number(payload.lng);a.textContent='แผนที่หน้างาน: '+a.href;doc.append(a);}
+ if(typeof RequestPhotos!=='undefined')RequestPhotos.previews(doc,true);
  const footer=document.createElement('footer');footer.textContent='เก็บหมายเลขอ้างอิงนี้สำหรับสอบถามทีมงานผ่าน LINE หรือโทร · เอกสารนี้เป็นสรุปคำขอ ยังไม่ใช่การยืนยันราคาและนัดหมาย';doc.append(footer);document.body.classList.add('service-request-print-ready');
 }
 let servicePrintOriginalTitle='';

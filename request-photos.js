@@ -6,6 +6,17 @@
  const groups=[...document.querySelectorAll('[data-photo-group]')];if(!enabled){const note=document.querySelector('.ads-upload-note p');if(note)note.textContent='ส่งรูปป้ายรุ่นหรืออาการผ่าน LINE พร้อมแจ้งชื่อผู้ติดต่อหรือเลขอ้างอิงคำขอได้เลย';}
  const notify=()=>form.dispatchEvent(new Event('request-photos-change'));
  function message(group,text){document.getElementById(group+'PhotoStatus').textContent=text;}
+ // Photo IDs identify attachments; they are not passwords or access tokens.
+ function photoId(){
+  const api=globalThis.crypto;
+  if(typeof api?.randomUUID==='function')return api.randomUUID();
+  const bytes=new Uint8Array(16);
+  if(typeof api?.getRandomValues==='function')api.getRandomValues(bytes);
+  else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+ }
  function signature(){return Object.entries(items).flatMap(([group,photos])=>photos.map(p=>group+':'+p.id)).join('|');}
  function all(){return Object.entries(items).flatMap(([group,photos])=>photos.map(photo=>({...photo,group})));}
  function render(){
@@ -31,7 +42,7 @@
    let blob;for(const quality of [.82,.7,.55,.4]){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(blob&&blob.size<=750000)break;}
    if(!blob||blob.size>750000)throw Error('ย่อรูปนี้ไม่สำเร็จ กรุณาถ่ายใหม่หรือเลือกรูปอื่น');
    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('อ่านรูปไม่สำเร็จ'));reader.readAsDataURL(blob);});
-   return {id:crypto.randomUUID(),dataUrl,size:blob.size,width:canvas.width,height:canvas.height};
+   return {id:photoId(),dataUrl,size:blob.size,width:canvas.width,height:canvas.height};
   }finally{URL.revokeObjectURL(url);}
  }
  async function select(group,files){

@@ -59,7 +59,7 @@ serviceForm.addEventListener('submit',async event=>{
  finally{clearTimeout(timeout);if(typeof RequestPhotos!=='undefined')RequestPhotos.setLocked(false);submitButton.disabled=false;submitButton.textContent='ส่งคำขอแจ้งบริการ →';serviceForm.removeAttribute('aria-busy');}
 });
 document.getElementById('newRequest').addEventListener('click',()=>{serviceForm.reset();document.getElementById('successMsg').hidden=true;serviceForm.hidden=false;document.body.classList.add('service-wizard-active');document.querySelector('.request-route').hidden=false;document.querySelector('.request-card-heading').hidden=false;formError.hidden=true;document.getElementById('serviceHandoff').hidden=true;document.getElementById('sentRequestDetails').value='';document.getElementById('sentFollowup').open=false;clearServiceLocation();document.getElementById('s1').focus();});
-let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0;
+let serviceMap,serviceMarker,leafletLoading,mapOpening,locationVersion=0,locationTimer;
 const locationMessage=document.getElementById('locationDisplay');
 const gpsButton=document.getElementById('btnGPS');
 function syncServiceAddressValidation(){
@@ -69,7 +69,7 @@ function syncServiceAddressValidation(){
  updateServiceReadiness();
  document.getElementById('addressHelp').textContent=hasPoint?'แนบตำแหน่งแล้ว ไม่ต้องกรอกที่อยู่ เพิ่มชื่ออาคารหรือจุดสังเกตได้ถ้าต้องการ':'เลือกอย่างใดอย่างหนึ่ง: กรอกที่อยู่ หรือแนบตำแหน่งหน้างาน';
 }
-function locationBusy(busy){gpsButton.disabled=busy;gpsButton.setAttribute('aria-busy',String(busy));gpsButton.querySelector('span').textContent=busy?'กำลังหาตำแหน่ง…':'ใช้ตำแหน่งปัจจุบัน';}
+function locationBusy(busy){if(!busy){clearTimeout(locationTimer);locationTimer=null;}gpsButton.disabled=busy;gpsButton.setAttribute('aria-busy',String(busy));gpsButton.querySelector('span').textContent=busy?'กำลังหาตำแหน่ง…':'ใช้ตำแหน่งปัจจุบัน';}
 function clearServiceLocation(){
  locationVersion++;locationBusy(false);
  for(const id of ['lat','lng','mapLink'])document.getElementById(id).value='';
@@ -127,16 +127,16 @@ async function openServiceMap(){
 document.getElementById('loadMap').addEventListener('click',()=>openServiceMap());
 gpsButton.addEventListener('click',()=>{
  if(gpsButton.disabled)return;
+ if(globalThis.isSecureContext===false){locationMessage.textContent='ตำแหน่งต้องใช้หน้า HTTPS กรุณาเปิด https://www.dongroups.com/submit.html หรือกรอกที่อยู่แทน';return;}
  if(!navigator.geolocation){locationMessage.textContent='เบราว์เซอร์นี้ใช้ตำแหน่งไม่ได้ กรุณากรอกที่อยู่หรือเลือกตำแหน่งบนแผนที่เอง';return;}
  const version=++locationVersion;locationBusy(true);locationMessage.textContent='กำลังค้นหาตำแหน่งปัจจุบัน กรุณาอนุญาตให้เบราว์เซอร์ใช้ตำแหน่ง';
- navigator.geolocation.getCurrentPosition(async position=>{
+ const failed=error=>{if(version!==locationVersion)return;locationVersion++;locationBusy(false);locationMessage.textContent=error?.code===1?'ยังไม่ได้รับอนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งของเว็บไซต์และโทรศัพท์ หากเปิดใน LINE ให้เปิดหน้านี้ใน Chrome หรือ Safari แล้วลองอีกครั้ง หรือกรอกที่อยู่แทน':error?.code===3?'ค้นหาตำแหน่งนานเกินไป หากเปิดใน LINE ให้เปิดหน้านี้ใน Chrome หรือ Safari แล้วลองอีกครั้ง หรือกรอกที่อยู่ / เลือกบนแผนที่เอง':'เบราว์เซอร์ยังระบุตำแหน่งไม่ได้ เปิดตำแหน่งของโทรศัพท์แล้วลองใหม่ หรือกรอกที่อยู่ / เลือกบนแผนที่เอง';};
+ locationTimer=setTimeout(()=>failed({code:3}),12000);
+ try{navigator.geolocation.getCurrentPosition(async position=>{
   if(version!==locationVersion)return;
   if(!placeServiceMarker({lat:position.coords.latitude,lng:position.coords.longitude})){locationBusy(false);locationMessage.textContent='พิกัดไม่ถูกต้อง กรุณาลองอีกครั้ง';return;}
   const point=selectedServicePoint();await openServiceMap();if(point&&serviceMap&&!document.getElementById('locationMapPanel').hidden){const latest=selectedServicePoint();if(latest)serviceMap.setView([latest.lat,latest.lng],17);}
- },error=>{
-  if(version!==locationVersion)return;locationBusy(false);
-  locationMessage.textContent=error.code===1?'ยังไม่ได้รับอนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งในเบราว์เซอร์ หรือเลือกบนแผนที่เอง':error.code===3?'ค้นหาตำแหน่งนานเกินไป ลองใหม่ หรือเลือกบนแผนที่เอง':'ยังระบุตำแหน่งไม่ได้ ลองใหม่ หรือกรอกที่อยู่ได้';
- },{timeout:10000,maximumAge:60000,enableHighAccuracy:true});
+ },failed,{timeout:10000,maximumAge:60000,enableHighAccuracy:true});}catch(error){failed(error);}
 });
 document.getElementById('clearLocation').addEventListener('click',clearServiceLocation);
 serviceForm.addEventListener('reset',()=>{clearServiceLocation();document.querySelectorAll('.request-extra').forEach(section=>section.open=false);});

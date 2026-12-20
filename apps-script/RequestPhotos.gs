@@ -4,6 +4,7 @@ function routeServiceRequestPhotos(e) {
   if(!raw)return null;
   if(raw.length>4300000)return servicePhotoReply_({ok:false,error:'รูปมีขนาดรวมใหญ่เกินไป'});
   var input;try{input=JSON.parse(raw);}catch(ignore){return null;}
+  if(input.action==='serviceRequestPDF')return routeServiceRequestPDF(input);
   if(input.action!=='serviceRequestPhotos')return null;
   var lock=LockService.getScriptLock();
   try{
@@ -56,4 +57,4 @@ function saveServiceRequestPhotos_(input){
 
 function setupServiceRequestPhotos(){return servicePhotoFolder_().getId();}
 
-function routeServiceRequestPhotoGet(e){if(!e||!e.parameter||e.parameter.action!=='servicePhotoCapabilities')return null;return servicePhotoReply_({ok:true,photoUpload:true,version:1,maxPerGroup:2,maxBytes:750000});}
+function routeServiceRequestPhotoGet(e){if(e&&e.parameter&&e.parameter.action==='serviceRequestPDFGet')return routeServiceRequestPDFGet(e);if(!e||!e.parameter||e.parameter.action!=='servicePhotoCapabilities')return null;return servicePhotoReply_({ok:true,photoUpload:true,pdfHandoff:true,version:1,maxPerGroup:2,maxBytes:750000});}

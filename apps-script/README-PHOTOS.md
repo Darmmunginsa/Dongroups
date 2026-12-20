@@ -11,11 +11,11 @@ var photoResult = routeServiceRequestPhotos(e);
 if (photoResult) return photoResult;
 ```
 
-The existing `doGet()` also accepts an optional event parameter and calls `routeServiceRequestPhotoGet(e)` first for `action=servicePhotoCapabilities`. Its default health response is unchanged. All other original functions, including Sheets, email and warranty expiration handling, remain unchanged. `RequestPhotos.gs` is a new helper file and has **no second doPost**.
+The existing `doGet()` also accepts an optional event parameter and calls `routeServiceRequestPhotoGet(e)` first for `action=servicePhotoCapabilities`. It also routes serviceRequestPDFGet to the temporary PDF helper. Its default health response is unchanged. All other original functions, including Sheets, email and warranty expiration handling, remain unchanged. The photo router delegates only serviceRequestPDF to RequestPDF.gs before its existing photo branch. `RequestPhotos.gs` is a new helper file and has **no second doPost**.
 
 ## Deployment state
 
-The verified B2 endpoint was updated to **version 5**, keeping its original URL/access settings. `setupServiceRequestPhotos` completed. A browser integration probe uploaded four generated images, successfully read the replies across origins, and retried without creating duplicate files. No ordinary form requests or notification emails were sent. The pending frontend config enables photos after this verification.
+The verified B2 endpoint was updated to **version 6**, keeping its original URL/access settings. `setupServiceRequestPhotos` completed. A browser integration probe uploaded four generated images, successfully read the replies across origins, and retried without creating duplicate files. No ordinary form requests or notification emails were sent. The pending frontend config enables photos after this verification.
 
 ## Deployment sequence
 
@@ -37,6 +37,19 @@ The verified B2 endpoint was updated to **version 5**, keeping its original URL/
 
 Official references: [Content Service redirects](https://developers.google.com/apps-script/guides/content#redirects), [Drive folders](https://developers.google.com/apps-script/reference/drive/folder).
 
-## Mobile PDF
+## Mobile PDF and LINE handoff
 
-The mobile summary generates an A4 PDF locally via request-pdf.js; it does not depend on window.print(), which embedded browsers may ignore. Thai text and selected images are drawn into page images and embedded in the PDF, without sending the document to another service. The generated PDF offers an explicit download and, when supported, a file-share button. LINE/webview users receive an explicit download control rather than an automatic download. Desktop native printing remains available.
+- Mobile PDFs are generated locally by request-pdf.js. Desktop native printing remains available.
+- LINE and embedded browsers get inline image previews of all generated PDF pages. They are not offered a blob download as the primary action.
+- The PDF button uploads only the generated PDF to the same existing receiver using action serviceRequestPDF, after a read-only capability check. It does not resubmit the form or send another notification email.
+- RequestPDF.gs stores temporary PDFs in a separate private Drive folder. No public Drive sharing is enabled. A random bearer token authorizes retrieval for 24 hours; knowing a request reference or file ID does not authorize retrieval.
+- The customer-facing link is request-download.html?openExternalBrowser=1#token=... . The token is kept out of the static host's request query. The download page has no analytics, requests no-store, sends no Referrer, and is marked noindex. Anyone holding a valid bearer link can retrieve that PDF until expiry; the UI explicitly explains this.
+- LINE's documented external-browser parameter opens the same document in Chrome/Safari. If LINE retains the link in-app, the page explains how to use its Open in browser menu. No form data must be entered again.
+- The external page retrieves the exact PDF bytes via serviceRequestPDFGet and offers explicit download/open/share actions. These depend on the capabilities of the actual external browser.
+- Expired tokens never return bytes. With explicit owner confirmation, a daily Head trigger runs cleanupServiceRequestPDFs and moves only expired temporary PDFs to recoverable Drive Trash. Original photos, sheet records and warranty data are unaffected.
+- Setup function setupServiceRequestPDFs created the private temporary folder. Daily cleanup trigger was verified alongside the unchanged warranty trigger. B2 version 6 retains the original endpoint and access settings.
+- A live QA probe uploaded a generated two-page PDF and retrieved byte-identical data from a fresh browser profile. No normal form record or email was created. Real LINE device behavior still needs device validation after frontend publication.
+
+Manual integration probe: node tools/verify-request-pdf.cjs --live . Use only generated QA PDFs. This creates one private temporary file for automatic expiry cleanup.
+
+Official external-browser behavior: https://developers.line.biz/en/docs/messaging-api/using-line-url-scheme/

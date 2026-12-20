@@ -204,3 +204,5 @@
 .request-review>.request-review-photos{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 .request-pdf-actions{margin:16px 0;padding:16px;border:1px solid #b8d3df;border-radius:12px;background:#f1fbff;display:flex;flex-wrap:wrap;gap:12px}.request-pdf-actions p{width:100%;margin:0;font-size:.85rem}.request-pdf-actions .button{min-height:46px}@media(max-width:760px){.request-pdf-actions .button{flex:1 1 160px}}
+
+.request-pdf-preview{width:100%;background:#fff;border:1px solid #b8d3df;border-radius:8px;padding:12px}.request-pdf-preview summary{cursor:pointer;font-weight:600}.request-pdf-preview img{display:block;width:100%;height:auto;margin-top:12px;border:1px solid #d5e4ed}.request-pdf-actions input{width:100%;min-width:0}

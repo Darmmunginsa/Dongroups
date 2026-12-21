@@ -11,11 +11,11 @@ var photoResult = routeServiceRequestPhotos(e);
 if (photoResult) return photoResult;
 ```
 
-The existing `doGet()` also accepts an optional event parameter and calls `routeServiceRequestPhotoGet(e)` first for `action=servicePhotoCapabilities`. It also routes serviceRequestPDFGet to the temporary PDF helper. Its default health response is unchanged. All other original functions, including Sheets, email and warranty expiration handling, remain unchanged. The photo router delegates only serviceRequestPDF to RequestPDF.gs before its existing photo branch. `RequestPhotos.gs` is a new helper file and has **no second doPost**.
+The existing `doGet()` also accepts an optional event parameter and calls `routeServiceRequestPhotoGet(e)` first for `action=servicePhotoCapabilities`. It also routes serviceRequestPDFGet to the temporary PDF helper. Its default health response is unchanged. Sheets and warranty expiration handling remain unchanged. The sendNotification function now calls buildServiceNotification and passes its plain body, htmlBody and private CID image blobs to the same GmailApp.sendEmail recipient. The photo router delegates only serviceRequestPDF to RequestPDF.gs before its existing photo branch. `RequestPhotos.gs` is a new helper file and has **no second doPost**.
 
 ## Deployment state
 
-The verified B2 endpoint was updated to **version 6**, keeping its original URL/access settings. `setupServiceRequestPhotos` completed. A browser integration probe uploaded four generated images, successfully read the replies across origins, and retried without creating duplicate files. No ordinary form requests or notification emails were sent. The pending frontend config enables photos after this verification.
+The verified B2 endpoint was updated to **version 7**, keeping its original URL/access settings. `setupServiceRequestPhotos` completed. A browser integration probe uploaded four generated images, successfully read the replies across origins, and retried without creating duplicate files. No ordinary form requests or notification emails were sent. The pending frontend config enables photos after this verification.
 
 ## Deployment sequence
 
@@ -53,3 +53,20 @@ Official references: [Content Service redirects](https://developers.google.com/a
 Manual integration probe: node tools/verify-request-pdf.cjs --live . Use only generated QA PDFs. This creates one private temporary file for automatic expiry cleanup.
 
 Official external-browser behavior: https://developers.line.biz/en/docs/messaging-api/using-line-url-scheme/
+
+## Inline notification images and PDF content
+
+RequestNotification.gs builds HTML notification emails with CID images read only from the matching request-reference folder. It verifies photo IDs, stored reference/group metadata, JPEG MIME type and size before embedding. It never reads an arbitrary user-supplied Drive file or enables public sharing. If an image cannot be read, that image retains an original-link fallback and the rest of the notification remains available. All user text is HTML-escaped.
+
+The existing sendNotification(data) body is now:
+
+```js
+const message=buildServiceNotification(data);
+GmailApp.sendEmail(NOTIFY_EMAIL,message.subject,message.body,message.options);
+```
+
+B2 version 7 was deployed with the same URL and access settings. The rest of Code.gs was compared against its prior content and remains unchanged. A temporary no-send verification function read all four generated QA images from the real private Drive folder and confirmed four CID blobs; that verification function was removed before deployment. No test email was sent. Existing emails are unchanged; new notifications use the HTML/CID layout.
+
+New PDFs omit only the generated trailing photo-link block while retaining all embedded photos and user-entered detail/links. The original backend payload and Sheet links remain unchanged. Previously saved PDFs remain the files that were originally generated.
+
+Google inlineImages reference: https://developers.google.com/apps-script/reference/gmail/gmail-app

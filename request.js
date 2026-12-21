@@ -186,11 +186,17 @@ document.getElementById('copySentDetails').addEventListener('click',async()=>{
 serviceForm.addEventListener('reset',()=>{serviceReference='';serviceReferenceFingerprint='';document.getElementById('sentReference').value='';document.getElementById('referenceCopyStatus').textContent='';});
 document.getElementById('copySentReference').addEventListener('click',async()=>{const field=document.getElementById('sentReference'),status=document.getElementById('referenceCopyStatus');try{await navigator.clipboard.writeText(field.value);status.textContent='คัดลอกหมายเลขแล้ว นำไปแจ้งทีมงานใน LINE ได้เลย';}catch{field.focus();field.select();status.textContent='กรุณาคัดลอกหมายเลขที่เลือก แล้วนำไปแจ้งทีมงานใน LINE';}});
 
+function servicePrintDetail(value){
+ const text=String(value||'').replace(/^เลขอ้างอิงคำขอ: [^\n]+\n/,''),marker='\n\nรูปประกอบคำขอ:\n',at=text.lastIndexOf(marker);
+ if(at<0)return text;
+ const lines=text.slice(at+marker.length).trim().split('\n');
+ return lines.length<=4&&lines.every(line=>/^(?:ป้ายรุ่น \/ Serial Number|อาการ \/ หน้าจอแจ้งเตือน): https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(line.trim()))?text.slice(0,at):text;
+}
 function renderServiceRequestPrint(payload,outcome){
  const doc=document.getElementById('requestPrintDocument');doc.replaceChildren();
  const header=document.createElement('header'),logo=document.createElement('img'),company=document.createElement('div'),name=document.createElement('strong'),contact=document.createElement('p'),title=document.createElement('h1'),reference=document.createElement('p');
  logo.src='assets/d-on-net-logo-small.webp';logo.alt='D On Net';name.textContent='บริษัท ดี ออน เน็ต จำกัด';contact.textContent='dongroups.com · โทร 065 262 9886 · LINE: donnet2026';company.append(name,contact);header.append(logo,company);title.textContent='สรุปคำขอแจ้งบริการ';reference.className='print-reference';reference.textContent='หมายเลขอ้างอิง: '+serviceReferenceFrom(payload);doc.append(header,title,reference);
- const rows=[['วันเวลาที่ส่ง',payload.timestamp],['สถานะ',outcome.confirmed?'ระบบรับคำขอแล้ว · รอทีมงานติดต่อกลับ':'ข้อมูลคำขอที่ส่งจากหน้าเว็บ'],['ผู้ติดต่อ',payload.name],['โทรศัพท์',payload.phone],['บริการที่ต้องการ',payload.services],['ยี่ห้อ / รุ่น',[payload.brand,payload.model].filter(v=>v&&v!=='-').join(' / ')||'ให้ทีมงานช่วยตรวจสอบ'],['จำนวนและรายละเอียด',payload.detail.replace(/^เลขอ้างอิงคำขอ: [^\n]+\n/,'')],['ที่อยู่หน้างาน',payload.address]];
+ const rows=[['วันเวลาที่ส่ง',payload.timestamp],['สถานะ',outcome.confirmed?'ระบบรับคำขอแล้ว · รอทีมงานติดต่อกลับ':'ข้อมูลคำขอที่ส่งจากหน้าเว็บ'],['ผู้ติดต่อ',payload.name],['โทรศัพท์',payload.phone],['บริการที่ต้องการ',payload.services],['ยี่ห้อ / รุ่น',[payload.brand,payload.model].filter(v=>v&&v!=='-').join(' / ')||'ให้ทีมงานช่วยตรวจสอบ'],['จำนวนและรายละเอียด',servicePrintDetail(payload.detail)],['ที่อยู่หน้างาน',payload.address]];
  if(validServiceCoordinates(payload.lat,payload.lng))rows.push(['พิกัดหน้างาน',payload.lat+', '+payload.lng]);
  if(payload.coordinator&&payload.coordinator!=='-')rows.push(['ผู้ประสานงานสำรอง',payload.coordinator]);
  if(payload.preferDate&&payload.preferDate!=='-')rows.push(['วันที่สะดวก',payload.preferDate]);
